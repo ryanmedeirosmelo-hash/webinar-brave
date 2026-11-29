@@ -22,6 +22,7 @@ export function PublicWebinarRoom({
         title={webinar.title}
         presenterName={webinar.presenter_name}
         presenterAvatarUrl={webinar.presenter_avatar_url}
+        posterUrl={webinar.capture_image_url}
         brandName={webinar.presenter_name || displayTitle(webinar.title)}
         logoUrl={webinar.logo_url}
         accentColor={webinar.capture_button_color}

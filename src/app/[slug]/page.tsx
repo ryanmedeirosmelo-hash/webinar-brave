@@ -1,5 +1,5 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { supabaseAdmin } from "@/lib/supabase/server";
 import { CaptureLanding } from "@/components/CaptureLanding";
 import { LivePlayer } from "@/components/LivePlayer";
 import { RegisterGate } from "@/components/RegisterGate";
@@ -7,58 +7,27 @@ import { nextSessionStart } from "@/lib/time";
 import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber } from "@/lib/whatsapp";
-import type { Webinar, ChatMessage, Offer, SalesNotification } from "@/types/db";
+import {
+  getActiveSingleWebinar,
+  getRoomContent,
+  toPublicWebinar,
+} from "@/lib/public-webinar";
+import { webinarMetadata } from "@/lib/webinar-metadata";
 
 // Sala de espera = contagem regressiva: precisa renderizar a cada acesso
 // (senão o Next cacheia o HTML e congela o horário do build → "encerrada").
 export const dynamic = "force-dynamic";
 
-type RoomChildren = { messages: ChatMessage[]; offers: Offer[]; sales: SalesNotification[] };
+type PageProps = { params: Promise<{ slug: string }> };
 
-/** Busca chat/ofertas/vendas do webinar (sala e gate usam os mesmos dados). */
-async function fetchRoomChildren(
-  supabase: ReturnType<typeof supabaseAdmin>,
-  webinarId: string
-): Promise<RoomChildren> {
-  const [{ data: messages }, { data: offers }, { data: sales }] = await Promise.all([
-    supabase
-      .from("chat_messages")
-      .select("*")
-      .eq("webinar_id", webinarId)
-      .order("at_seconds", { ascending: true }),
-    supabase
-      .from("offers")
-      .select("*")
-      .eq("webinar_id", webinarId)
-      .order("show_at_seconds", { ascending: true }),
-    supabase
-      .from("sales_notifications")
-      .select("*")
-      .eq("webinar_id", webinarId)
-      .order("at_seconds", { ascending: true }),
-  ]);
-  return {
-    messages: (messages ?? []) as ChatMessage[],
-    offers: (offers ?? []) as Offer[],
-    sales: (sales ?? []) as SalesNotification[],
-  };
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  return webinarMetadata(await getActiveSingleWebinar(slug), { indexable: true });
 }
 
-export default async function WebinarLandingPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function WebinarLandingPage({ params }: PageProps) {
   const { slug } = await params;
-  const supabase = supabaseAdmin();
-
-  const { data: webinar } = await supabase
-    .from("webinars")
-    .select("*")
-    .eq("slug", slug)
-    .eq("status", "active")
-    .single<Webinar>();
-
+  const webinar = await getActiveSingleWebinar(slug);
   if (!webinar) notFound();
 
   // Fluxo RECORRENTE (aula-seg/aula-qui): exige cadastro (nome/email/telefone) pra
@@ -70,12 +39,13 @@ export default async function WebinarLandingPage({
     (webinar.recurrence_days?.length ?? 0) > 0;
 
   if (isWeekly) {
-    const { messages, offers, sales } = await fetchRoomChildren(supabase, webinar.id);
+    const { messages, offers, sales } = await getRoomContent(webinar.id);
     return (
       <main className="min-h-full">
         <RegisterGate
-          webinar={webinar}
+          webinar={toPublicWebinar(webinar)}
           videoUrl={resolveVideoUrl(webinar)}
+          supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
           messages={messages}
           offers={offers}
           sales={sales}
@@ -88,7 +58,7 @@ export default async function WebinarLandingPage({
   // sem formulário de inscrição. No horário, troca pro vídeo inline (igual /watch).
   // Liga em: Admin → etapa Espera → Página de espera = "Landing Page personalizada".
   if (webinar.waiting_room_page === "landing") {
-    const { messages, offers, sales } = await fetchRoomChildren(supabase, webinar.id);
+    const { messages, offers, sales } = await getRoomContent(webinar.id);
     // Sem inscrito: o servidor decide o próximo início (JIT → próximo intervalo).
     const scheduledStartAtIso = nextSessionStart(webinar).toISOString();
 
@@ -97,6 +67,8 @@ export default async function WebinarLandingPage({
         <LivePlayer
           title={webinar.title}
           presenterName={webinar.presenter_name}
+          presenterAvatarUrl={webinar.presenter_avatar_url}
+          posterUrl={webinar.capture_image_url}
           brandName={webinar.presenter_name || displayTitle(webinar.title)}
           logoUrl={webinar.logo_url}
           accentColor={webinar.capture_button_color}

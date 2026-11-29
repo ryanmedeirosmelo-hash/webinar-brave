@@ -1,16 +1,33 @@
+import { cache } from "react";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { nextSessionStart } from "@/lib/time";
-import type { ChatMessage, Offer, SalesNotification, Webinar } from "@/types/db";
+import type {
+  PublicWebinar,
+  RoomChatMessage,
+  RoomOffer,
+  RoomSale,
+  Webinar,
+} from "@/types/db";
 
-export type PublicWebinarRoomData = {
-  webinar: Webinar;
-  messages: ChatMessage[];
-  offers: Offer[];
-  sales: SalesNotification[];
+/** Só os campos que o chat, a oferta e as notificações de venda exibem. */
+const CHAT_COLUMNS = "id, at_seconds, author_name, message";
+export const OFFER_COLUMNS =
+  "id, title, body, cta_label, cta_url, show_at_seconds, hide_at_seconds, image_url, image_desktop_url, original_price, offer_price, price_original_text, price_offer_text, disabled, open_same_window";
+const SALE_COLUMNS = "id, at_seconds, buyer_name, buyer_city, product_label";
+
+export type RoomContent = {
+  messages: RoomChatMessage[];
+  offers: RoomOffer[];
+  sales: RoomSale[];
 };
 
-/** Webinars ativos disponíveis nas páginas públicas de captura, cadastro e sala. */
-export async function getActiveSingleWebinar(slug: string): Promise<Webinar | null> {
+export type PublicWebinarRoomData = RoomContent & { webinar: Webinar };
+
+/**
+ * Webinar ativo pelo slug. Memoizado por requisição: a página e o
+ * `generateMetadata` dela pedem o mesmo webinar e o banco é consultado uma vez.
+ */
+export const getActiveSingleWebinar = cache(async (slug: string): Promise<Webinar | null> => {
   const { data } = await supabaseAdmin()
     .from("webinars")
     .select("*")
@@ -19,6 +36,37 @@ export async function getActiveSingleWebinar(slug: string): Promise<Webinar | nu
     .maybeSingle<Webinar>();
 
   return data ?? null;
+});
+
+/** Chat, ofertas e vendas da sala — o roteiro que o player segue no tempo. */
+export async function getRoomContent(webinarId: string): Promise<RoomContent> {
+  const supabase = supabaseAdmin();
+  const [{ data: messages }, { data: offers }, { data: sales }] = await Promise.all([
+    supabase
+      .from("chat_messages")
+      .select(CHAT_COLUMNS)
+      .eq("webinar_id", webinarId)
+      .order("at_seconds", { ascending: true })
+      .returns<RoomChatMessage[]>(),
+    supabase
+      .from("offers")
+      .select(OFFER_COLUMNS)
+      .eq("webinar_id", webinarId)
+      .order("show_at_seconds", { ascending: true })
+      .returns<RoomOffer[]>(),
+    supabase
+      .from("sales_notifications")
+      .select(SALE_COLUMNS)
+      .eq("webinar_id", webinarId)
+      .order("at_seconds", { ascending: true })
+      .returns<RoomSale[]>(),
+  ]);
+
+  return {
+    messages: messages ?? [],
+    offers: offers ?? [],
+    sales: sales ?? [],
+  };
 }
 
 /** Dados da sala pública, compartilhados entre a espera e a transmissão. */
@@ -27,32 +75,17 @@ export async function getActiveSingleWebinarRoom(
 ): Promise<PublicWebinarRoomData | null> {
   const webinar = await getActiveSingleWebinar(slug);
   if (!webinar) return null;
+  return { webinar, ...(await getRoomContent(webinar.id)) };
+}
 
-  const supabase = supabaseAdmin();
-  const [{ data: messages }, { data: offers }, { data: sales }] = await Promise.all([
-    supabase
-      .from("chat_messages")
-      .select("*")
-      .eq("webinar_id", webinar.id)
-      .order("at_seconds", { ascending: true }),
-    supabase
-      .from("offers")
-      .select("*")
-      .eq("webinar_id", webinar.id)
-      .order("show_at_seconds", { ascending: true }),
-    supabase
-      .from("sales_notifications")
-      .select("*")
-      .eq("webinar_id", webinar.id)
-      .order("at_seconds", { ascending: true }),
-  ]);
-
-  return {
-    webinar,
-    messages: (messages ?? []) as ChatMessage[],
-    offers: (offers ?? []) as Offer[],
-    sales: (sales ?? []) as SalesNotification[],
-  };
+/**
+ * Remove o que nunca pode chegar ao navegador antes de entregar o webinar a um
+ * componente de cliente: `integrations` guarda tokens de CRM e URLs de webhook.
+ */
+export function toPublicWebinar(webinar: Webinar): PublicWebinar {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { integrations, internal_name, ...publicFields } = webinar;
+  return publicFields;
 }
 
 /**

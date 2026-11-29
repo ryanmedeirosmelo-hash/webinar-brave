@@ -1,81 +1,85 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { LivePlayer } from "@/components/LivePlayer";
 import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber } from "@/lib/whatsapp";
-import type { Webinar, Registration, ChatMessage, Offer, SalesNotification } from "@/types/db";
+import { getRoomContent } from "@/lib/public-webinar";
+import { webinarMetadata } from "@/lib/webinar-metadata";
+import type { Webinar, Registration } from "@/types/db";
 
-export default async function WatchPage({
-  params,
-  searchParams,
-}: {
+type PageProps = {
   params: Promise<{ token: string }>;
   searchParams: Promise<{ preview?: string }>;
-}) {
-  const { token } = await params;
-  const { preview } = await searchParams;
-  const previewMode = preview === "1" || preview === "true";
-  const supabase = supabaseAdmin();
+};
 
-  const { data: registration } = await supabase
+/** Inscrição do link pessoal. Memoizado: metadados e página usam a mesma busca. */
+const getRegistration = cache(async (token: string) => {
+  const { data } = await supabaseAdmin()
     .from("registrations")
     .select("*")
     .eq("access_token", token)
-    .single<Registration>();
+    .maybeSingle<Registration>();
+  return data ?? null;
+});
 
+const getWebinarById = cache(async (id: string) => {
+  const { data } = await supabaseAdmin()
+    .from("webinars")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle<Webinar>();
+  return data ?? null;
+});
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { token } = await params;
+  const registration = await getRegistration(token);
+  const webinar = registration ? await getWebinarById(registration.webinar_id) : null;
+  // O link carrega o token pessoal do inscrito: nunca indexar.
+  return webinarMetadata(webinar, { indexable: false });
+}
+
+export default async function WatchPage({ params, searchParams }: PageProps) {
+  const { token } = await params;
+  const { preview } = await searchParams;
+  const previewMode = preview === "1" || preview === "true";
+
+  const registration = await getRegistration(token);
   if (!registration) notFound();
 
   const viewerKey = `${registration.id}:${registration.scheduled_start_at}`;
-  const [{ data: webinar }, { data: messages }, { data: offers }, { data: sales }, { data: watchSession }] =
-    await Promise.all([
-      supabase
-        .from("webinars")
-        .select("*")
-        .eq("id", registration.webinar_id)
-        .single<Webinar>(),
-      supabase
-        .from("chat_messages")
-        .select("*")
-        .eq("webinar_id", registration.webinar_id)
-        .order("at_seconds", { ascending: true }),
-      supabase
-        .from("offers")
-        .select("*")
-        .eq("webinar_id", registration.webinar_id)
-        .order("show_at_seconds", { ascending: true }),
-      supabase
-        .from("sales_notifications")
-        .select("*")
-        .eq("webinar_id", registration.webinar_id)
-        .order("at_seconds", { ascending: true }),
-      supabase
-        .from("watch_sessions")
-        .select("last_position_seconds")
-        .eq("viewer_key", viewerKey)
-        .maybeSingle<{ last_position_seconds: number | null }>(),
-    ]);
-
+  const [webinar, { messages, offers, sales }, { data: watchSession }] = await Promise.all([
+    getWebinarById(registration.webinar_id),
+    getRoomContent(registration.webinar_id),
+    supabaseAdmin()
+      .from("watch_sessions")
+      .select("last_position_seconds")
+      .eq("viewer_key", viewerKey)
+      .maybeSingle<{ last_position_seconds: number | null }>(),
+  ]);
   if (!webinar) notFound();
-
-  const videoUrl = resolveVideoUrl(webinar);
 
   return (
     <main className="min-h-full">
       <LivePlayer
         title={webinar.title}
         presenterName={webinar.presenter_name}
+        presenterAvatarUrl={webinar.presenter_avatar_url}
+        posterUrl={webinar.capture_image_url}
         brandName={webinar.presenter_name || displayTitle(webinar.title)}
         logoUrl={webinar.logo_url}
         accentColor={webinar.capture_button_color}
         language={webinar.language}
-        videoUrl={videoUrl}
+        videoUrl={resolveVideoUrl(webinar)}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={registration.scheduled_start_at}
         timezone={webinar.timezone}
-        messages={(messages ?? []) as ChatMessage[]}
-        offers={(offers ?? []) as Offer[]}
-        sales={(sales ?? []) as SalesNotification[]}
+        messages={messages}
+        offers={offers}
+        sales={sales}
         salesTitle={webinar.sales_notification_title}
         autoplay={webinar.video_autoplay}
         fullscreen={webinar.video_fullscreen}

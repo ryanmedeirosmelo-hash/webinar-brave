@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { RegisterGate } from "@/components/RegisterGate";
-import type { Webinar, ChatMessage, Offer, SalesNotification } from "@/types/db";
+import type { PublicWebinar, RoomChatMessage, RoomOffer, RoomSale } from "@/types/db";
 
 /* Revisão local das telas do lead com os DADOS REAIS do webinar (título,
  * apresentadora, chat, ofertas e link de checkout). O seletor de baixo troca a
@@ -20,17 +20,19 @@ const TELAS: { id: Tela; label: string }[] = [
 export function RascunhoReal({
   webinar,
   videoUrl,
+  supportWhatsapp,
   messages,
   offers,
   sales,
   telaInicial = "cadastro",
   escuroInicial = false,
 }: {
-  webinar: Webinar;
+  webinar: PublicWebinar;
   videoUrl: string;
-  messages: ChatMessage[];
-  offers: Offer[];
-  sales: SalesNotification[];
+  supportWhatsapp?: string | null;
+  messages: RoomChatMessage[];
+  offers: RoomOffer[];
+  sales: RoomSale[];
   telaInicial?: Tela;
   escuroInicial?: boolean;
 }) {
@@ -44,6 +46,7 @@ export function RascunhoReal({
         key={tela}
         webinar={webinar}
         videoUrl={videoUrl}
+        supportWhatsapp={supportWhatsapp}
         messages={messages}
         offers={offers}
         sales={sales}

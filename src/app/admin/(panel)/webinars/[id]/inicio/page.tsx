@@ -146,6 +146,7 @@ export default async function StepInicio({
             <select name="status" defaultValue={w.status} className={`${input} max-w-xs`}>
               <option value="active">Ativo</option>
               <option value="draft">Rascunho</option>
+              {w.status === "archived" && <option value="archived">Arquivado</option>}
             </select>
           </div>
         </details>

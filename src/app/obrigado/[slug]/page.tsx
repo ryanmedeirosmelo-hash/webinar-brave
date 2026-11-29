@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { displayTitle } from "@/components/Brand";
 import { HwPage } from "@/components/HwKit";
@@ -5,7 +6,9 @@ import { SupportBox } from "@/components/SupportBox";
 import { ThankYouOffer } from "@/components/ThankYouOffer";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { supportWhatsAppNumber } from "@/lib/whatsapp";
-import type { Offer, Registration, Webinar } from "@/types/db";
+import type { Registration, RoomOffer } from "@/types/db";
+import { getActiveSingleWebinar, OFFER_COLUMNS } from "@/lib/public-webinar";
+import { webinarMetadata } from "@/lib/webinar-metadata";
 import { publicLocaleFor } from "@/lib/public-locale";
 
 // Cada página é derivada do webinar solicitado; não pode reutilizar o HTML de outro slug.
@@ -19,6 +22,16 @@ const thankYouLanguageOverrides: Record<string, string> = {
   "webinar-br-grupo": "pt-BR",
 };
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  // Página pós-aula: compartilhável, mas sem valor de busca.
+  return webinarMetadata(await getActiveSingleWebinar(slug), { indexable: false });
+}
+
 export default async function ThankYouPage({
   params,
   searchParams,
@@ -29,12 +42,7 @@ export default async function ThankYouPage({
   const { slug } = await params;
   const { acesso } = await searchParams;
   const supabase = supabaseAdmin();
-  const { data: webinar } = await supabase
-    .from("webinars")
-    .select("*")
-    .eq("slug", slug)
-    .eq("status", "active")
-    .single<Webinar>();
+  const webinar = await getActiveSingleWebinar(slug);
 
   if (!webinar) notFound();
 
@@ -48,16 +56,17 @@ export default async function ThankYouPage({
     requestedToken
       ? supabase
           .from("registrations")
-          .select("*")
+          .select("access_token, scheduled_start_at")
           .eq("access_token", requestedToken)
           .eq("webinar_id", webinar.id)
-          .maybeSingle<Registration>()
+          .maybeSingle<Pick<Registration, "access_token" | "scheduled_start_at">>()
       : Promise.resolve({ data: null }),
     supabase
       .from("offers")
-      .select("*")
+      .select(OFFER_COLUMNS)
       .eq("webinar_id", webinar.id)
-      .order("show_at_seconds", { ascending: true }),
+      .order("show_at_seconds", { ascending: true })
+      .returns<RoomOffer[]>(),
   ]);
   return (
     <HwPage
@@ -103,7 +112,7 @@ export default async function ThankYouPage({
           {(offers ?? []).some((offer) => !offer.disabled) && (
             <ThankYouOffer
               slug={webinar.slug}
-              offers={(offers ?? []) as Offer[]}
+              offers={offers ?? []}
               webinarId={webinar.id}
               registrationToken={registration?.access_token ?? null}
               sessionStartIso={registration?.scheduled_start_at ?? null}

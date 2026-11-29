@@ -34,7 +34,7 @@ export const hwButton =
 
 /** Campo de formulário no tema claro. */
 export const hwInput =
-  "w-full rounded-xl border border-[var(--hw-border)] bg-[var(--hw-bg-soft)] px-4 py-3 text-[15px] text-[var(--hw-text)] outline-none transition placeholder:text-[var(--hw-muted)] focus:border-[var(--hw-red)] focus:bg-[var(--hw-surface)] focus:ring-4 focus:ring-[var(--hw-red)]/15";
+  "w-full rounded-xl border border-[var(--hw-border)] bg-[var(--hw-bg-soft)] px-4 py-3 text-[16px] text-[var(--hw-text)] outline-none transition placeholder:text-[var(--hw-muted)] focus:border-[var(--hw-red)] focus:bg-[var(--hw-surface)] focus:ring-4 focus:ring-[var(--hw-red)]/15";
 
 /** Selo AO VIVO: retângulo vermelho arredondado, igual ao do player. */
 export function HwLiveBadge({ label, language }: { label?: string; language?: string | null }) {

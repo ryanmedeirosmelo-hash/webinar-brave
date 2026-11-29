@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import type { ChatMessage, SalesNotification } from "@/types/db";
+import type { RoomChatMessage, RoomSale } from "@/types/db";
 import { HwAvatar, hwColorFor } from "./HwKit";
 import { publicLocaleFor } from "@/lib/public-locale";
 
@@ -9,7 +9,7 @@ type MsgData = { author_name: string; message: string; own?: boolean };
 
 type Item =
   | { kind: "msg"; id: string; at: number; data: MsgData }
-  | { kind: "sale"; id: string; at: number; data: SalesNotification };
+  | { kind: "sale"; id: string; at: number; data: RoomSale };
 
 /**
  * Nome para exibição: remove o sufixo de cidade/UF entre parênteses ou
@@ -136,8 +136,8 @@ export function SimulatedChat({
   embedded = false,
   language,
 }: {
-  messages: ChatMessage[];
-  sales: SalesNotification[];
+  messages: RoomChatMessage[];
+  sales: RoomSale[];
   salesTitle?: string | null;
   elapsed: number;
   viewerName?: string | null;
@@ -243,7 +243,7 @@ export function SimulatedChat({
           onChange={(e) => setDraft(e.target.value)}
           maxLength={200}
           placeholder={locale === "es" ? "Enviar mensaje…" : "Enviar mensagem…"}
-          className="flex-1 rounded-full border border-[var(--hw-border)] bg-[var(--hw-bg-soft)] px-4 py-2.5 text-[14px] text-[var(--hw-text)] outline-none placeholder:text-[var(--hw-muted)] focus:border-[var(--hw-red)]"
+          className="flex-1 rounded-full border border-[var(--hw-border)] bg-[var(--hw-bg-soft)] px-4 py-2 text-[16px] text-[var(--hw-text)] outline-none placeholder:text-[var(--hw-muted)] focus:border-[var(--hw-red)]"
         />
         <button
           type="submit"

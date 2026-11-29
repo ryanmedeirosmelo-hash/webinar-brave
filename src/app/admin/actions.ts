@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdmin } from "@/lib/admin-auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -54,6 +55,7 @@ function parseDuration(v: FormDataEntryValue | null): number | null {
 // ---------------- Webinar ----------------
 
 export async function createWebinar(formData: FormData) {
+  await requireAdmin();
   const title = String(formData.get("title") ?? "").trim() || "Novo Webinar";
   const supabase = supabaseAdmin();
   const base = slugify(title) || "webinar";
@@ -78,6 +80,7 @@ export async function createWebinar(formData: FormData) {
 // Atualização PARCIAL: cada etapa do wizard manda só os seus campos.
 // Só gravamos colunas cujo campo veio no formData (evita apagar o resto).
 export async function updateWebinar(formData: FormData) {
+  await requireAdmin();
   const id = String(formData.get("id"));
   const f = formData;
   const u: Record<string, unknown> = {};
@@ -224,16 +227,102 @@ export async function updateWebinar(formData: FormData) {
   if (to.startsWith("/admin/webinars/")) redirect(to);
 }
 
-export async function deleteWebinar(formData: FormData) {
-  const id = String(formData.get("id"));
-  const supabase = supabaseAdmin();
-  await supabase.from("webinars").delete().eq("id", id);
+/** `ok` avisa o modal que pode fechar quando a ação não redireciona. */
+export type DangerActionState = { error?: string; ok?: boolean } | undefined;
+
+/** Status de quem saiu do ar sem perder inscrições, métricas e cliques. */
+const ARCHIVED = "archived";
+
+/** Confere no servidor o slug digitado no modal — o botão sozinho não basta. */
+async function webinarForDangerAction(formData: FormData) {
+  const id = String(formData.get("id") ?? "").trim();
+  const typed = String(formData.get("confirmation") ?? "").trim();
+  if (!id) return { error: "Webinar inválido." } as const;
+
+  const { data: w } = await supabaseAdmin()
+    .from("webinars")
+    .select("id, slug, status")
+    .eq("id", id)
+    .maybeSingle<{ id: string; slug: string; status: string }>();
+  if (!w) return { error: "Webinar não encontrado." } as const;
+  if (typed !== w.slug) return { error: `Digite exatamente "${w.slug}" para confirmar.` } as const;
+  return { webinar: w } as const;
+}
+
+/**
+ * Tira o webinar do ar sem apagar nada. As páginas públicas só abrem webinars
+ * com status "active", então o link para de funcionar na hora; inscrições,
+ * métricas e cliques continuam no banco e o webinar pode ser restaurado.
+ */
+export async function archiveWebinar(
+  _prev: DangerActionState,
+  formData: FormData
+): Promise<DangerActionState> {
+  await requireAdmin();
+  const result = await webinarForDangerAction(formData);
+  if ("error" in result) return { error: result.error };
+
+  const { error } = await supabaseAdmin()
+    .from("webinars")
+    .update({ status: ARCHIVED })
+    .eq("id", result.webinar.id);
+  if (error) return { error: "Não foi possível arquivar. Tente de novo." };
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/webinars/${result.webinar.id}`, "layout");
+  redirect("/admin");
+}
+
+/** Volta como rascunho: a pessoa confere a configuração antes de republicar. */
+export async function restoreWebinar(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) throw new Error("Webinar inválido.");
+
+  const { error } = await supabaseAdmin()
+    .from("webinars")
+    .update({ status: "draft" })
+    .eq("id", id)
+    .eq("status", ARCHIVED);
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/webinars/${id}`, "layout");
+}
+
+/**
+ * Exclusão definitiva — apaga em cascata inscrições, métricas e cliques.
+ * Só vale para webinars já arquivados, e pede o slug digitado de novo.
+ */
+export async function deleteWebinarPermanently(
+  _prev: DangerActionState,
+  formData: FormData
+): Promise<DangerActionState> {
+  await requireAdmin();
+  const result = await webinarForDangerAction(formData);
+  if ("error" in result) return { error: result.error };
+  if (result.webinar.status !== ARCHIVED) {
+    return { error: "Arquive o webinar antes de excluir definitivamente." };
+  }
+
+  const { error } = await supabaseAdmin().from("webinars").delete().eq("id", result.webinar.id);
+  if (error) {
+    // 23503: ainda referenciado (ex.: variante de um teste A/B).
+    return {
+      error:
+        error.code === "23503"
+          ? "Este webinar ainda faz parte de um teste A/B. Remova-o do teste antes de excluir."
+          : "Não foi possível excluir. Tente de novo.",
+    };
+  }
+
   revalidatePath("/admin");
   redirect("/admin");
 }
 
 /** Publica um rascunho já configurado diretamente pela lista do painel. */
 export async function publishWebinar(formData: FormData) {
+  await requireAdmin();
   const id = String(formData.get("id") ?? "").trim();
   if (!id) throw new Error("Webinar inválido para publicação.");
 
@@ -245,6 +334,7 @@ export async function publishWebinar(formData: FormData) {
 }
 
 export async function duplicateWebinar(formData: FormData) {
+  await requireAdmin();
   const id = String(formData.get("id"));
   const supabase = supabaseAdmin();
 
@@ -283,6 +373,7 @@ export async function duplicateWebinar(formData: FormData) {
 // ---------------- Chat ----------------
 
 export async function addChatMessage(formData: FormData) {
+  await requireAdmin();
   const webinarId = String(formData.get("webinar_id"));
   const supabase = supabaseAdmin();
   await supabase.from("chat_messages").insert({
@@ -295,16 +386,24 @@ export async function addChatMessage(formData: FormData) {
 }
 
 export async function deleteChatMessage(formData: FormData) {
+  await requireAdmin();
   const id = String(formData.get("id"));
   const webinarId = String(formData.get("webinar_id"));
   await supabaseAdmin().from("chat_messages").delete().eq("id", id);
   revalidatePath(`/admin/webinars/${webinarId}`);
 }
 
-export async function clearChat(formData: FormData) {
-  const webinarId = String(formData.get("webinar_id"));
-  await supabaseAdmin().from("chat_messages").delete().eq("webinar_id", webinarId);
+export async function clearChat(
+  _prev: DangerActionState,
+  formData: FormData
+): Promise<DangerActionState> {
+  await requireAdmin();
+  const webinarId = String(formData.get("webinar_id") ?? "").trim();
+  if (!webinarId) return { error: "Webinar inválido." };
+  const { error } = await supabaseAdmin().from("chat_messages").delete().eq("webinar_id", webinarId);
+  if (error) return { error: "Não foi possível excluir o chat. Tente de novo." };
   revalidatePath(`/admin/webinars/${webinarId}`);
+  return { ok: true };
 }
 
 /** Estado exibido ao importar mensagens na etapa de chat. */
@@ -516,6 +615,7 @@ export async function importChatCsv(
   _previousState: ChatImportState,
   formData: FormData
 ): Promise<ChatImportState> {
+  await requireAdmin();
   const webinarId = String(formData.get("webinar_id"));
   const csv = String(formData.get("csv") ?? "").trim();
   const fileEntry = formData.get("file");
@@ -559,6 +659,7 @@ export async function importChatCsv(
 
 /** Importa vendas via planilha colada (CSV): tempo, nome, cidade por linha. */
 export async function importSalesCsv(formData: FormData) {
+  await requireAdmin();
   const webinarId = String(formData.get("webinar_id"));
   const csv = String(formData.get("csv") ?? "");
   const rows = csv
@@ -610,6 +711,7 @@ function pick<T>(arr: T[]) {
 }
 
 export async function generateChat(formData: FormData) {
+  await requireAdmin();
   const webinarId = String(formData.get("webinar_id"));
   const count = Math.min(120, Math.max(1, num(formData.get("count"), 25)));
   const supabase = supabaseAdmin();
@@ -641,6 +743,7 @@ export async function generateChat(formData: FormData) {
 // ---------------- Oferta ----------------
 
 export async function addOffer(formData: FormData) {
+  await requireAdmin();
   const webinarId = String(formData.get("webinar_id"));
   await supabaseAdmin().from("offers").insert({
     webinar_id: webinarId,
@@ -658,6 +761,7 @@ export async function addOffer(formData: FormData) {
 }
 
 export async function deleteOffer(formData: FormData) {
+  await requireAdmin();
   const id = String(formData.get("id"));
   const webinarId = String(formData.get("webinar_id"));
   await supabaseAdmin().from("offers").delete().eq("id", id);
@@ -673,6 +777,7 @@ function hms(f: FormData, prefix: string) {
 
 // Etapa 5 — salva a oferta ÚNICA do webinar (cria se não existir).
 export async function saveOffer(formData: FormData) {
+  await requireAdmin();
   const f = formData;
   const webinarId = String(f.get("webinar_id"));
   const txt = (k: string) => String(f.get(k) ?? "").trim();
@@ -724,6 +829,7 @@ const INTEGRATION_KEYS = [
 ];
 
 export async function saveIntegrations(formData: FormData) {
+  await requireAdmin();
   const f = formData;
   const webinarId = String(f.get("webinar_id"));
   const integrations: Record<string, { enabled: boolean; value: string }> = {};
@@ -751,6 +857,7 @@ export async function saveIntegrations(formData: FormData) {
 // ---------------- Vendas (notificações) ----------------
 
 export async function addSalesNotification(formData: FormData) {
+  await requireAdmin();
   const webinarId = String(formData.get("webinar_id"));
   await supabaseAdmin().from("sales_notifications").insert({
     webinar_id: webinarId,
@@ -764,6 +871,7 @@ export async function addSalesNotification(formData: FormData) {
 }
 
 export async function deleteSalesNotification(formData: FormData) {
+  await requireAdmin();
   const id = String(formData.get("id"));
   const webinarId = String(formData.get("webinar_id"));
   await supabaseAdmin().from("sales_notifications").delete().eq("id", id);
@@ -846,6 +954,7 @@ export type WebinarMetrics = {
 };
 
 export async function getWebinarMetrics(webinarId: string): Promise<WebinarMetrics> {
+  await requireAdmin();
   const supabase = supabaseAdmin();
 
   const registrationCount = supabase.from("registrations")
@@ -1150,6 +1259,7 @@ function lastMinuteOf(startMs: number, durationSeconds: number, nowMs: number): 
 
 /** Lista TODAS as lives realizadas (todos os webinars), mais recentes primeiro. */
 export async function getAllLives(): Promise<LiveRow[]> {
+  await requireAdmin();
   const supabase = supabaseAdmin();
   const nowMs = Date.now();
   const liveCutoffMs = nowMs - LIVE_WINDOW_MS;
@@ -1351,6 +1461,7 @@ export async function getAllLives(): Promise<LiveRow[]> {
 export async function getAggregateRetention(
   requestedSessions: LiveSessionKey[]
 ): Promise<AggregateRetention> {
+  await requireAdmin();
   const requested = new Map<string, LiveSessionKey>();
   for (const item of requestedSessions) {
     const sessionStart = isoKey(item?.sessionStart);
@@ -1482,6 +1593,7 @@ export async function getLiveDetail(
   webinarId: string,
   sessionStart: string
 ): Promise<LiveDetail | null> {
+  await requireAdmin();
   const supabase = supabaseAdmin();
   const target = isoKey(sessionStart);
   if (!target) return null;
@@ -1721,6 +1833,7 @@ export type LiveWatchState = Record<string, { watching: number; isLive: boolean 
  * nos últimos 60s. Uma consulta só pra toda a lista — usada pelo selo 🔴 AO VIVO.
  */
 export async function getLiveWatchState(): Promise<LiveWatchState> {
+  await requireAdmin();
   const supabase = supabaseAdmin();
   const now = Date.now();
   const cutoff = new Date(now - 60_000).toISOString(); // ativo nos últimos 60s

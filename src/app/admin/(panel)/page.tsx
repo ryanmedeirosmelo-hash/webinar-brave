@@ -65,7 +65,10 @@ export default async function AdminWebinarsPage() {
     getLiveWatchState(),
   ]);
 
-  const list = webinars ?? [];
+  const all = webinars ?? [];
+  // Arquivados saem do ar e da lista principal, mas continuam acessíveis abaixo.
+  const list = all.filter((w) => w.status !== "archived");
+  const archived = all.filter((w) => w.status === "archived");
   const activeCount = list.filter((w) => w.status === "active").length;
   const liveNowCount = Object.values(liveState).filter((s) => s.isLive).length;
 
@@ -172,6 +175,30 @@ export default async function AdminWebinarsPage() {
           ))}
         </div>
         </LiveWatchProvider>
+      )}
+
+      {archived.length > 0 && (
+        <details className="mt-8 rounded-2xl border border-slate-800/80 bg-slate-900/30 p-4">
+          <summary className="cursor-pointer text-sm font-medium text-slate-400">
+            Arquivados ({archived.length})
+          </summary>
+          <ul className="mt-3 divide-y divide-slate-800/70">
+            {archived.map((w) => (
+              <li key={w.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm text-slate-300">{w.internal_name || displayTitle(w.title)}</p>
+                  <p className="truncate text-xs text-slate-500">/{w.slug}</p>
+                </div>
+                <Link
+                  href={`/admin/webinars/${w.id}`}
+                  className="shrink-0 rounded-lg border border-slate-700/70 px-3 py-1.5 text-xs text-slate-300 transition hover:border-[#cbad78]/70 hover:text-[#e3cfa0]"
+                >
+                  Restaurar ou excluir
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

@@ -50,8 +50,10 @@ const FIELD_DEFAULTS: Record<
 
 const capLabel = "mb-1.5 block text-[12px] font-bold text-[color:var(--cap-ink)] sm:mb-2 sm:text-[15px] lg:mb-1.5";
 /** Sem largura: quem usa decide (o seletor de DDI é estreito, o resto ocupa tudo). */
+/** 16px em todas as larguras: abaixo disso o iPhone dá zoom na página ao
+ *  tocar no campo — e o lead precisa dar pinça para voltar ao formulário. */
 const capFieldBase =
-  "rounded-[10px] border-[1.5px] border-[color:var(--cap-line)] bg-white px-4 py-3 text-[12px] text-[color:var(--cap-ink)] placeholder:text-[color:var(--cap-placeholder)] outline-none transition focus:border-[color:var(--cap-ink)] sm:py-[15px] sm:text-[16px] lg:py-3.5";
+  "rounded-[10px] border-[1.5px] border-[color:var(--cap-line)] bg-white px-4 py-2.5 text-[16px] text-[color:var(--cap-ink)] placeholder:text-[color:var(--cap-placeholder)] outline-none transition focus:border-[color:var(--cap-ink)] sm:py-[15px] lg:py-3.5";
 const capInput = `w-full ${capFieldBase}`;
 
 /** Formata o horário para a convenção visual de cada idioma. */
@@ -403,7 +405,7 @@ export function SignupForm({
                 aria-label={locale === "es" ? "Elige tu fecha" : "Escolha sua data"}
                 value={slot?.startMs ?? ""}
                 onChange={(e) => setSelectedStart(Number(e.target.value))}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                className="absolute inset-0 h-full w-full cursor-pointer text-[16px] opacity-0"
               >
                 {slots.map((s) => (
                   <option key={s.startMs} value={s.startMs}>
@@ -519,7 +521,7 @@ export function SignupForm({
                 setCountryId(nextCountryId);
                 setPhone((p) => maskPhone(p, nextCountryCode));
               }}
-              className={`${capFieldBase} w-[108px] shrink-0 px-3 text-[12px] sm:text-[15px]`}
+              className={`${capFieldBase} w-[108px] shrink-0 px-3`}
             >
               {COUNTRIES.map((c) => (
                 <option key={c.id} value={c.id}>

@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { isAdminSession } from "@/lib/admin-auth";
 
 export const runtime = "nodejs";
 
 const BUCKET = "webinar-images";
 
 export async function POST(request: Request) {
+  if (!(await isAdminSession())) {
+    return NextResponse.json({ error: "Sessão expirada. Entre novamente no painel." }, { status: 401 });
+  }
   const form = await request.formData();
   const webinarId = String(form.get("webinarId") ?? "geral");
   const file = form.get("file");

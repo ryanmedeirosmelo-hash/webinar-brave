@@ -19,7 +19,7 @@ import {
   HwLiveBadge,
   HwPage,
 } from "./HwKit";
-import type { ChatMessage, Offer, SalesNotification, AudienceMode } from "@/types/db";
+import type { RoomChatMessage, RoomOffer, RoomSale, AudienceMode } from "@/types/db";
 
 type AudienceConfig = { enabled: boolean; mode: AudienceMode; min: number; max: number };
 
@@ -28,6 +28,8 @@ type Props = {
   presenterName?: string | null;
   /** Foto de quem apresenta (webinar.presenter_avatar_url), opcional. */
   presenterAvatarUrl?: string | null;
+  /** Imagem exibida enquanto o vídeo carrega (em vez da tela preta). */
+  posterUrl?: string | null;
   /** Marca do webinar (logo/wordmark) exibida no header e nas telas de estado. */
   brandName?: string | null;
   logoUrl?: string | null;
@@ -41,9 +43,9 @@ type Props = {
   /** Fuso do webinar — define até que horas a oferta continua na tela de
    *  encerrado (POST_LIVE_OFFER_UNTIL). Sem ele, a tela fica sem oferta. */
   timezone?: string | null;
-  messages: ChatMessage[];
-  offers: Offer[];
-  sales: SalesNotification[];
+  messages: RoomChatMessage[];
+  offers: RoomOffer[];
+  sales: RoomSale[];
   salesTitle?: string | null;
   autoplay?: boolean;
   fullscreen?: boolean;
@@ -166,6 +168,7 @@ export function LivePlayer({
   title,
   presenterName,
   presenterAvatarUrl,
+  posterUrl,
   brandName,
   logoUrl,
   accentColor,
@@ -941,6 +944,7 @@ export function LivePlayer({
         >
           <video
             ref={videoRef}
+            poster={posterUrl || undefined}
             autoPlay
             muted={previewMode ? false : muted}
             playsInline
