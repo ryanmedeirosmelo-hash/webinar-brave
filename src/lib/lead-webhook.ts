@@ -16,6 +16,8 @@ type LeadRegistration = {
   scheduledStartAt: string;
   createdAt: string;
   sessionUrl: string;
+  /** Arquivo .ics da sessão (abre "adicionar à agenda" no celular). */
+  calendarUrl?: string;
 };
 
 export type LeadSource = {
@@ -117,6 +119,7 @@ export function buildLeadWebhookPayload(
     fuso: webinar.timezone,
     inscrito_em: new Date(registration.createdAt).toISOString(),
     link_sessao: registration.sessionUrl,
+    link_agenda: registration.calendarUrl ?? "",
   };
 }
 

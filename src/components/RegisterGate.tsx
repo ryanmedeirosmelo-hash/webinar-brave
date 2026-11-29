@@ -17,6 +17,8 @@ import { registerForSession } from "@/app/actions/registrations";
 import { getRecordedPlaybackPosition } from "@/app/actions/heartbeat";
 import { SupportBox } from "./SupportBox";
 import { TimedOffer } from "./TimedOffer";
+import { trackLead, type LeadTargets } from "./LeadTracking";
+import { CountdownActions } from "./CountdownActions";
 import {
   nextSessionStart,
   zonedParts,
@@ -41,6 +43,10 @@ type Props = {
   videoUrl: string;
   /** WhatsApp de suporte já resolvido no servidor a partir das integrações. */
   supportWhatsapp?: string | null;
+  /** Pixels/GTM ligados neste webinar — recebem o evento de Lead. */
+  leadTargets?: LeadTargets;
+  /** Convite do grupo de WhatsApp da turma, exibido na contagem. */
+  whatsappGroupUrl?: string | null;
   messages: RoomChatMessage[];
   offers: RoomOffer[];
   sales: RoomSale[];
@@ -123,6 +129,8 @@ export function RegisterGate({
   webinar,
   videoUrl,
   supportWhatsapp,
+  leadTargets,
+  whatsappGroupUrl,
   messages,
   offers,
   sales,
@@ -149,6 +157,8 @@ export function RegisterGate({
     !draftView && !!session && savedPlaybackPosition(session.token) > 0
   );
   const [pending, setPending] = useState(false);
+  /** Inscreveu-se agora pelo formulário: a contagem confirma a inscrição. */
+  const [justRegistered, setJustRegistered] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** A re-inscrição automática da semana falhou: a pessoa entraria sem existir
    *  como lead, então precisa de um caminho para tentar de novo. */
@@ -286,6 +296,10 @@ export function RegisterGate({
       setPending(false);
     }
     if (!r.ok) return setError(r.error);
+    // Só o cadastro feito agora pelo formulário conta como Lead — a
+    // re-inscrição silenciosa de cada semana não infla as conversões.
+    if (r.isNew && leadTargets && !draftView) trackLead(r.leadEventId, leadTargets);
+    setJustRegistered(true);
 
     const p = { name, email, phone };
     const s = { iso: r.scheduledStartAtIso, token: r.token };
@@ -469,11 +483,14 @@ export function RegisterGate({
           title={webinar.title}
           presenterName={webinar.presenter_name}
           presenterAvatarUrl={webinar.presenter_avatar_url}
-        posterUrl={webinar.capture_image_url}
+          posterUrl={webinar.capture_image_url}
           brandName={brandName}
           logoUrl={webinar.logo_url}
           webinarId={webinar.id}
           registrationToken={token}
+          calendarIcsHref={token ? `/agenda/${encodeURIComponent(token)}` : null}
+          whatsappGroupUrl={whatsappGroupUrl}
+          justRegistered={justRegistered}
           resumeProgressEnabled={webinar.resume_progress_enabled}
           viewerName={person?.name ?? null}
           supportWhatsapp={supportWhatsapp}
@@ -509,6 +526,15 @@ export function RegisterGate({
         presenterName={webinar.presenter_name}
         presenterAvatarUrl={webinar.presenter_avatar_url}
         language={webinar.language}
+        actions={
+          <CountdownActions
+            title={title}
+            startIso={startIso}
+            durationSeconds={webinar.duration_seconds}
+            whatsappGroupUrl={whatsappGroupUrl}
+            language={webinar.language}
+          />
+        }
       />
     );
   }

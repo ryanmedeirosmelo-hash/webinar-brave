@@ -9,6 +9,8 @@ import { supportWhatsAppNumber } from "@/lib/whatsapp";
 import type { Registration, RoomOffer } from "@/types/db";
 import { getActiveSingleWebinar, OFFER_COLUMNS } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
+import { trackingConfig } from "@/lib/tracking";
+import { WebinarTracking } from "@/components/WebinarTracking";
 import { publicLocaleFor } from "@/lib/public-locale";
 
 // Cada página é derivada do webinar solicitado; não pode reutilizar o HTML de outro slug.
@@ -75,6 +77,7 @@ export default async function ThankYouPage({
       presenterName={presenterName}
       language={language}
     >
+      <WebinarTracking config={trackingConfig(webinar.integrations)} scope={webinar.id} />
       <main className="relative isolate min-h-[calc(100dvh-3.5rem)] overflow-hidden px-4 py-12 sm:px-6 sm:py-20">
         <div
           aria-hidden

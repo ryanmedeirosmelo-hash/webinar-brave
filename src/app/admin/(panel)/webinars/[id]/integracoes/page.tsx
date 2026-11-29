@@ -19,15 +19,23 @@ const INTEGRATIONS: { key: string; name: string; mono: string; tint: string; pla
     placeholder: "Ex.: (11) 99999-9999",
     hint: "Exibe o botão de suporte no fim da aula. Números do Brasil recebem o DDI +55 automaticamente.",
   },
+  {
+    key: "whatsapp_group",
+    name: "Grupo de WhatsApp",
+    mono: "GR",
+    tint: "text-emerald-300 bg-emerald-400/10",
+    placeholder: "https://chat.whatsapp.com/…",
+    hint: "Botão “Entrar no grupo” na contagem regressiva. Quem entra no grupo recebe os avisos e comparece mais.",
+  },
   { key: "keap", name: "Keap", mono: "Kp", tint: "text-orange-300 bg-orange-400/10", placeholder: "Token" },
   { key: "sellflux", name: "SellFlux", mono: "SF", tint: "text-slate-300 bg-slate-400/10", placeholder: "Webhook / token" },
   { key: "kommo", name: "Kommo", mono: "Km", tint: "text-violet-300 bg-violet-400/10", placeholder: "Token" },
   { key: "manychat", name: "ManyChat", mono: "MC", tint: "text-blue-300 bg-blue-400/10", placeholder: "Token" },
   { key: "webhook", name: "WebHook", mono: "WH", tint: "text-[#e3cfa0] bg-[#cbad78]/10", placeholder: "https://…/webhook" },
-  { key: "gtm", name: "Google Tag Manager", mono: "GT", tint: "text-amber-300 bg-amber-400/10", placeholder: "GTM-XXXX" },
+  { key: "gtm", name: "Google Tag Manager", mono: "GT", tint: "text-amber-300 bg-amber-400/10", placeholder: "GTM-XXXX", hint: "Carrega o container nas páginas do lead e envia o evento “lead” ao dataLayer no cadastro." },
   { key: "custom_script", name: "Script personalizado", mono: "{}", tint: "text-slate-300 bg-slate-400/10", placeholder: "<script>…</script>" },
-  { key: "facebook_pixel", name: "Facebook Pixel", mono: "f", tint: "text-blue-300 bg-blue-400/10", placeholder: "Pixel ID" },
-  { key: "tiktok_pixel", name: "Tiktok Pixel", mono: "TT", tint: "text-rose-300 bg-rose-400/10", placeholder: "Pixel ID" },
+  { key: "facebook_pixel", name: "Facebook Pixel", mono: "f", tint: "text-blue-300 bg-blue-400/10", placeholder: "Pixel ID", hint: "Carrega o pixel nas páginas do lead e dispara “Lead” no cadastro. Não coloque o mesmo pixel também dentro do GTM." },
+  { key: "tiktok_pixel", name: "Tiktok Pixel", mono: "TT", tint: "text-rose-300 bg-rose-400/10", placeholder: "Pixel ID", hint: "Carrega o pixel nas páginas do lead e dispara “CompleteRegistration” no cadastro." },
 ];
 
 type Cfg = { enabled?: boolean; value?: string };

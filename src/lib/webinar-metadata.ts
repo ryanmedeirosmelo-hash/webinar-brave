@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { displayTitle } from "@/components/Brand";
 import { paragraphs } from "@/lib/rich-text";
 import { publicLocaleFor } from "@/lib/public-locale";
+import { originFromHeaders } from "@/lib/request-origin";
 import type { Webinar } from "@/types/db";
 
 type MetadataFields = Pick<
@@ -32,12 +33,10 @@ async function absoluteUrl(url: string | null | undefined): Promise<string | nul
   if (/^https?:\/\//i.test(value)) return value;
   if (!value.startsWith("/")) return null;
 
-  const h = await headers();
-  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0].trim();
-  if (!host) return null;
-  const proto = (h.get("x-forwarded-proto") ?? "").split(",")[0].trim() === "http" ? "http" : "https";
+  const origin = originFromHeaders(await headers());
+  if (!origin) return null;
   try {
-    return new URL(value, `${proto}://${host}`).toString();
+    return new URL(value, origin).toString();
   } catch {
     return null;
   }

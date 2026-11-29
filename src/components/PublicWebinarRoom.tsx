@@ -1,8 +1,10 @@
 import { LivePlayer } from "@/components/LivePlayer";
 import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
-import { supportWhatsAppNumber } from "@/lib/whatsapp";
+import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import type { PublicWebinarRoomData } from "@/lib/public-webinar";
+import { trackingConfig } from "@/lib/tracking";
+import { WebinarTracking } from "./WebinarTracking";
 
 type Props = PublicWebinarRoomData & {
   scheduledStartAtIso: string;
@@ -18,6 +20,7 @@ export function PublicWebinarRoom({
 }: Props) {
   return (
     <main className="min-h-full">
+      <WebinarTracking config={trackingConfig(webinar.integrations)} scope={webinar.id} />
       <LivePlayer
         title={webinar.title}
         presenterName={webinar.presenter_name}
@@ -47,6 +50,8 @@ export function PublicWebinarRoom({
         }}
         resumeProgressEnabled={webinar.resume_progress_enabled}
         thankYouPath={`/obrigado/${webinar.slug}`}
+        calendarIcsHref={`/agenda/sala/${webinar.slug}`}
+        whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
       />
     </main>
   );

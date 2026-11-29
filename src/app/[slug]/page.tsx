@@ -6,13 +6,15 @@ import { RegisterGate } from "@/components/RegisterGate";
 import { nextSessionStart } from "@/lib/time";
 import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
-import { supportWhatsAppNumber } from "@/lib/whatsapp";
+import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import {
   getActiveSingleWebinar,
   getRoomContent,
   toPublicWebinar,
 } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
+import { trackingConfig } from "@/lib/tracking";
+import { leadTargets, WebinarTracking } from "@/components/WebinarTracking";
 
 // Sala de espera = contagem regressiva: precisa renderizar a cada acesso
 // (senão o Next cacheia o HTML e congela o horário do build → "encerrada").
@@ -29,6 +31,8 @@ export default async function WebinarLandingPage({ params }: PageProps) {
   const { slug } = await params;
   const webinar = await getActiveSingleWebinar(slug);
   if (!webinar) notFound();
+  const tracking = trackingConfig(webinar.integrations);
+  const trackingScripts = <WebinarTracking config={tracking} scope={webinar.id} />;
 
   // Fluxo RECORRENTE (aula-seg/aula-qui): exige cadastro (nome/email/telefone) pra
   // entrar, abre 8h antes, e guarda cache pra cair direto na sala nas próximas
@@ -42,10 +46,13 @@ export default async function WebinarLandingPage({ params }: PageProps) {
     const { messages, offers, sales } = await getRoomContent(webinar.id);
     return (
       <main className="min-h-full">
+        {trackingScripts}
         <RegisterGate
           webinar={toPublicWebinar(webinar)}
           videoUrl={resolveVideoUrl(webinar)}
           supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
+          leadTargets={leadTargets(tracking)}
+          whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
           messages={messages}
           offers={offers}
           sales={sales}
@@ -64,6 +71,7 @@ export default async function WebinarLandingPage({ params }: PageProps) {
 
     return (
       <main className="min-h-full">
+        {trackingScripts}
         <LivePlayer
           title={webinar.title}
           presenterName={webinar.presenter_name}
@@ -93,6 +101,8 @@ export default async function WebinarLandingPage({ params }: PageProps) {
           }}
           resumeProgressEnabled={webinar.resume_progress_enabled}
           thankYouPath={`/obrigado/${webinar.slug}`}
+          calendarIcsHref={`/agenda/sala/${webinar.slug}`}
+          whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
         />
       </main>
     );
@@ -100,6 +110,7 @@ export default async function WebinarLandingPage({ params }: PageProps) {
 
   return (
     <main className="min-h-full">
+      {trackingScripts}
       <CaptureLanding webinar={webinar} />
     </main>
   );

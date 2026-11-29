@@ -825,7 +825,7 @@ export async function saveOffer(formData: FormData) {
 // Etapa 9 — salva o mapa de integrações no webinar.
 const INTEGRATION_KEYS = [
   "active_campaign", "whatsapp", "keap", "sellflux", "kommo", "manychat",
-  "webhook", "gtm", "custom_script", "facebook_pixel", "tiktok_pixel",
+  "webhook", "gtm", "custom_script", "facebook_pixel", "tiktok_pixel", "whatsapp_group",
 ];
 
 export async function saveIntegrations(formData: FormData) {

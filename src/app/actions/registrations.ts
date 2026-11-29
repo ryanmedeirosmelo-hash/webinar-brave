@@ -3,6 +3,7 @@
 import { attributeAB } from "@/lib/ab-attribution";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { leadEventId } from "@/lib/lead-event";
 import { randomUUID } from "crypto";
 import { buildLeadWebhookDelivery, type LeadSource } from "@/lib/lead-webhook";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -75,7 +76,7 @@ function forwardedValue(value: string | null) {
   return value?.split(",")[0]?.trim() ?? "";
 }
 
-async function sessionUrl(accessToken: string) {
+async function sessionUrl(accessToken: string, path = `/watch/${accessToken}`) {
   const requestHeaders = await headers();
   const host =
     forwardedValue(requestHeaders.get("x-forwarded-host")) ||
@@ -84,7 +85,7 @@ async function sessionUrl(accessToken: string) {
   const protocol = requestedProtocol === "http" ? "http" : "https";
 
   try {
-    return new URL(`/watch/${accessToken}`, `${protocol}://${host}`).toString();
+    return new URL(path, `${protocol}://${host}`).toString();
   } catch {
     // Só ocorre em ambientes sem host HTTP válido. A inscrição permanece
     // íntegra e o webhook recebe um valor vazio em vez de um link incorreto.
@@ -137,6 +138,7 @@ async function storeRegistration(
   const accessToken = randomUUID();
   const createdAt = new Date().toISOString();
   const registeredSessionUrl = await sessionUrl(accessToken);
+  const registeredCalendarUrl = await sessionUrl(accessToken, `/agenda/${accessToken}`);
   const delivery = buildLeadWebhookDelivery(
     webinar,
     {
@@ -146,6 +148,7 @@ async function storeRegistration(
       scheduledStartAt: registration.scheduledStartAt.toISOString(),
       createdAt,
       sessionUrl: registeredSessionUrl,
+      calendarUrl: registeredCalendarUrl,
     },
     source
   );
@@ -328,11 +331,21 @@ export async function createRegistration(
   // Antes da aula, a pessoa segue direto para a sala: ela mostra a contagem
   // regressiva até o horário marcado. A página final só aparece após o término.
   await attributeAB(webinar.id, { registrationToken: reg.access_token });
-  redirect(`/watch/${reg.access_token}`);
+  // `inscrito=1` marca a chegada logo após o cadastro: a sala dispara o evento
+  // de Lead e mostra a confirmação. Quem já estava inscrito não recebe o marcador.
+  redirect(`/watch/${reg.access_token}?inscrito=1`);
 }
 
 export type RegisterResult =
-  | { ok: true; token: string; scheduledStartAtIso: string }
+  | {
+      ok: true;
+      token: string;
+      scheduledStartAtIso: string;
+      /** Inscrição criada agora (não reaproveitada): só ela conta como Lead. */
+      isNew: boolean;
+      /** Id do evento de Lead, igual no navegador e na Conversions API. */
+      leadEventId: string;
+    }
   | { ok: false; error: string };
 
 /**
@@ -393,7 +406,13 @@ export async function registerForSession(input: {
 
   if (existing?.access_token) {
     await attributeAB(webinar.id, { registrationToken: existing.access_token });
-    return { ok: true, token: existing.access_token, scheduledStartAtIso: iso };
+    return {
+      ok: true,
+      token: existing.access_token,
+      scheduledStartAtIso: iso,
+      isNew: false,
+      leadEventId: leadEventId(existing.access_token),
+    };
   }
 
   const { data: reg, error: rErr } = await storeRegistration(
@@ -407,5 +426,11 @@ export async function registerForSession(input: {
   }
 
   await attributeAB(webinar.id, { registrationToken: reg.access_token });
-  return { ok: true, token: reg.access_token, scheduledStartAtIso: iso };
+  return {
+    ok: true,
+    token: reg.access_token,
+    scheduledStartAtIso: iso,
+    isNew: true,
+    leadEventId: leadEventId(reg.access_token),
+  };
 }

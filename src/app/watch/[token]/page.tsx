@@ -5,14 +5,18 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { LivePlayer } from "@/components/LivePlayer";
 import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
-import { supportWhatsAppNumber } from "@/lib/whatsapp";
+import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import { getRoomContent } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
+import { trackingConfig } from "@/lib/tracking";
+import { leadEventId } from "@/lib/lead-event";
+import { leadTargets, WebinarTracking } from "@/components/WebinarTracking";
+import { LeadEvent } from "@/components/LeadTracking";
 import type { Webinar, Registration } from "@/types/db";
 
 type PageProps = {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ preview?: string }>;
+  searchParams: Promise<{ preview?: string; inscrito?: string }>;
 };
 
 /** Inscrição do link pessoal. Memoizado: metadados e página usam a mesma busca. */
@@ -44,8 +48,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function WatchPage({ params, searchParams }: PageProps) {
   const { token } = await params;
-  const { preview } = await searchParams;
+  const { preview, inscrito } = await searchParams;
   const previewMode = preview === "1" || preview === "true";
+  /** Chegou agora, direto do formulário de cadastro. */
+  const justRegistered = inscrito === "1" && !previewMode;
 
   const registration = await getRegistration(token);
   if (!registration) notFound();
@@ -61,9 +67,14 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
       .maybeSingle<{ last_position_seconds: number | null }>(),
   ]);
   if (!webinar) notFound();
+  const tracking = trackingConfig(webinar.integrations);
 
   return (
     <main className="min-h-full">
+      {!previewMode && <WebinarTracking config={tracking} scope={webinar.id} />}
+      {justRegistered && (
+        <LeadEvent eventId={leadEventId(token)} targets={leadTargets(tracking)} param="inscrito" />
+      )}
       <LivePlayer
         title={webinar.title}
         presenterName={webinar.presenter_name}
@@ -100,6 +111,9 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
         supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
         thankYouPath={`/obrigado/${webinar.slug}`}
         previewMode={previewMode}
+        calendarIcsHref={`/agenda/${encodeURIComponent(token)}`}
+        whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
+        justRegistered={justRegistered}
       />
     </main>
   );

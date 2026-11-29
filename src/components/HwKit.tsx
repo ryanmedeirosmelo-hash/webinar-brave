@@ -232,16 +232,31 @@ export function HwCountdownScreen({
   presenterName,
   presenterAvatarUrl,
   language,
+  confirmed,
+  actions,
 }: {
   title: string;
   ms: number;
   presenterName?: string | null;
   presenterAvatarUrl?: string | null;
   language?: string | null;
+  /** Acabou de se inscrever: mostra a confirmação no topo. */
+  confirmed?: boolean;
+  /** Agenda e grupo de WhatsApp (ver CountdownActions). */
+  actions?: ReactNode;
 }) {
   const locale = publicLocaleFor(language);
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col items-center px-5 py-16 text-center sm:py-24">
+    <div className="mx-auto flex max-w-[760px] flex-col items-center px-5 py-10 text-center sm:py-24">
+      {confirmed && (
+        <p
+          role="status"
+          className="mb-6 inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-4 py-2 text-[14px] font-semibold text-emerald-700"
+        >
+          <span aria-hidden>✅</span>
+          {locale === "es" ? "¡Inscripción confirmada!" : "Inscrição confirmada!"}
+        </p>
+      )}
       <HwLiveBadge label={locale === "es" ? "Comienza pronto" : "Começa em breve"} language={language} />
       <h1 className="mt-6 text-[32px] font-bold leading-tight tracking-tight sm:text-[42px]">
         {title}
@@ -253,6 +268,9 @@ export function HwCountdownScreen({
       <div className="mt-5">
         <HwCountdown ms={ms} language={language} />
       </div>
+
+      {/* Logo abaixo do relógio: no celular precisa aparecer sem rolar. */}
+      {actions}
 
       <p className="mt-8 max-w-md text-[15px] leading-relaxed text-[var(--hw-muted)]">
         {locale === "es"
