@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SubmitButton } from "@/components/SubmitButton";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { saveIntegrations } from "@/app/admin/actions";
 import { input, card, saveBtn } from "../_steps";
@@ -42,10 +43,13 @@ type Cfg = { enabled?: boolean; value?: string };
 
 export default async function StepIntegracoes({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ salvo?: string }>;
 }) {
   const { id } = await params;
+  const saved = (await searchParams).salvo === "1";
   const { data: w } = await supabaseAdmin()
     .from("webinars")
     .select("integrations, slug, type")
@@ -86,7 +90,16 @@ export default async function StepIntegracoes({
   return (
     <form action={saveIntegrations} className={`${card} max-w-4xl`}>
       <input type="hidden" name="webinar_id" value={id} />
-      <input type="hidden" name="__redirect" value={`/admin/webinars/${id}/integracoes`} />
+      <input type="hidden" name="__redirect" value={`/admin/webinars/${id}/integracoes?salvo=1`} />
+
+      {saved && (
+        <p
+          role="status"
+          className="mb-5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300"
+        >
+          ✓ Integrações salvas.
+        </p>
+      )}
 
       <SectionTitle icon="grid" hint="Ligue e configure as integrações deste webinar.">
         Suas integrações
@@ -155,14 +168,15 @@ export default async function StepIntegracoes({
       )}
 
       <div className="mt-6 flex flex-wrap justify-end gap-3">
-        <button className={saveBtn}>Salvar rascunho</button>
-        <button
+        <SubmitButton className={saveBtn}>Salvar rascunho</SubmitButton>
+        <SubmitButton
           name="publish"
           value="1"
+          pendingLabel="Publicando…"
           className="inline-flex items-center rounded-lg bg-emerald-400 px-6 py-2.5 font-semibold text-emerald-950 shadow-md shadow-emerald-950/30 transition hover:bg-emerald-300 active:scale-[0.98]"
         >
           Publicar webinar
-        </button>
+        </SubmitButton>
       </div>
     </form>
   );

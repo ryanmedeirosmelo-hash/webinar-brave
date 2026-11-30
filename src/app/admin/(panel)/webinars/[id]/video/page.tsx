@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SubmitButton } from "@/components/SubmitButton";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { updateWebinar } from "@/app/admin/actions";
 import { formatDuration } from "@/lib/time";
@@ -95,7 +96,7 @@ export default async function StepVideo({
         </div>
 
         <div className="flex justify-end">
-          <button className={saveBtn}>Continuar ›</button>
+          <SubmitButton className={saveBtn}>Continuar ›</SubmitButton>
         </div>
       </form>
 

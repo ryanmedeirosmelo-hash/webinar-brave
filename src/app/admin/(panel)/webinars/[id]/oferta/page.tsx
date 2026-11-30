@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SubmitButton } from "@/components/SubmitButton";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { saveOffer } from "@/app/admin/actions";
 import { ImageUploader } from "@/components/ImageUploader";
@@ -80,7 +81,7 @@ export default async function StepOferta({
         </div>
 
         <div className="flex justify-end">
-          <button className={saveBtn}>Continuar ›</button>
+          <SubmitButton className={saveBtn}>Continuar ›</SubmitButton>
         </div>
       </div>
 

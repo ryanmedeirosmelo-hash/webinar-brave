@@ -1257,9 +1257,16 @@ function lastMinuteOf(startMs: number, durationSeconds: number, nowMs: number): 
   return Math.max(0, Math.min(durationMin, elapsedMin, MAX_LIVE_MINUTES));
 }
 
-/** Lista TODAS as lives realizadas (todos os webinars), mais recentes primeiro. */
-export async function getAllLives(): Promise<LiveRow[]> {
+/**
+ * Lives realizadas (todos os webinars), mais recentes primeiro.
+ *
+ * `since` (ISO) limita às lives que começaram a partir dali — ver
+ * lib/metrics-window.ts. Cada live chega completa (todas as linhas com o mesmo
+ * início), então os números de cada uma não mudam; sem `since`, vem tudo.
+ */
+export async function getAllLives(since?: string | null): Promise<LiveRow[]> {
   await requireAdmin();
+  const sinceIso = since ? isoKey(since) : null;
   const supabase = supabaseAdmin();
   const nowMs = Date.now();
   const liveCutoffMs = nowMs - LIVE_WINDOW_MS;
@@ -1289,29 +1296,30 @@ export async function getAllLives(): Promise<LiveRow[]> {
 
   const [{ data: webinars }, sessions, regs, buys, invitedByDay] = await Promise.all([
     supabase.from("webinars").select("id, title, slug, duration_seconds"),
-    fetchAll<S>((from, to) =>
-      supabase
+    fetchAll<S>((from, to) => {
+      const q = supabase
         .from("watch_sessions")
         .select(sessionCols)
-        .not("session_start", "is", null)
+        .not("session_start", "is", null);
+      return (sinceIso ? q.gte("session_start", sinceIso) : q)
         .order("first_seen_at", { ascending: true })
-        .range(from, to)
-    ),
-    fetchAll<Reg>((from, to) =>
-      supabase
-        .from("registrations")
-        .select("id, webinar_id, scheduled_start_at, phone")
+        .range(from, to);
+    }),
+    fetchAll<Reg>((from, to) => {
+      const q = supabase.from("registrations").select("id, webinar_id, scheduled_start_at, phone");
+      return (sinceIso ? q.gte("scheduled_start_at", sinceIso) : q)
         .order("created_at", { ascending: true })
-        .range(from, to)
-    ),
-    fetchAll<Buy>((from, to) =>
-      supabase
+        .range(from, to);
+    }),
+    fetchAll<Buy>((from, to) => {
+      const q = supabase
         .from("purchases")
         .select("id, webinar_id, session_start, transaction_id")
-        .eq("event", "PURCHASE_APPROVED")
+        .eq("event", "PURCHASE_APPROVED");
+      return (sinceIso ? q.gte("session_start", sinceIso) : q)
         .order("occurred_at", { ascending: true })
-        .range(from, to)
-    ),
+        .range(from, to);
+    }),
     // CRM do webinário (outro banco): quem recebeu disparo em cada dia. É fonte
     // SECUNDÁRIA — se o CRM cair ou estiver mal configurado, as métricas da live
     // continuam de pé e só a coluna "convidados" fica vazia.
@@ -1476,6 +1484,9 @@ export async function getAggregateRetention(
 
   const supabase = supabaseAdmin();
   const webinarIds = [...new Set([...requested.values()].map((item) => item.webinarId))];
+  const starts = [...requested.values()].map((item) => item.sessionStart).sort();
+  const firstStart = starts[0];
+  const lastStart = starts[starts.length - 1];
   const withMinutes = await hasMinutesColumn(supabase);
   const sessionCols =
     "webinar_id, session_start, first_seen_at, last_seen_at" + (withMinutes ? ", minutes" : "");
@@ -1500,7 +1511,9 @@ export async function getAggregateRetention(
         .from("watch_sessions")
         .select(sessionCols)
         .in("webinar_id", webinarIds)
-        .not("session_start", "is", null)
+        // Só o intervalo das lives pedidas; o filtro exato por live segue abaixo.
+        .gte("session_start", firstStart)
+        .lte("session_start", lastStart)
         .order("first_seen_at", { ascending: true })
         .range(from, to)
     ),
@@ -1637,23 +1650,23 @@ export async function getLiveDetail(
     "registration_id, first_seen_at, last_seen_at, last_position_seconds, session_start, country, region, city, device, os, browser" +
     ((await hasMinutesColumn(supabase)) ? ", minutes" : "");
 
-  const [sessionRows, regList, { data: offerRows }, clickRows, buyRows] = await Promise.all([
+  // Só a live pedida — antes vinham todas as sessões do webinar e o filtro era
+  // feito aqui, o que crescia a cada aula realizada.
+  const [sessionRows, { count: registeredCount }, { data: offerRows }, clickRows, buyRows] = await Promise.all([
     fetchAll<Row>((from, to) =>
       supabase
         .from("watch_sessions")
         .select(detailCols)
         .eq("webinar_id", webinarId)
+        .eq("session_start", target)
         .order("first_seen_at", { ascending: true })
         .range(from, to)
     ),
-    fetchAll<Reg>((from, to) =>
-      supabase
-        .from("registrations")
-        .select("id, name, email, scheduled_start_at")
-        .eq("webinar_id", webinarId)
-        .order("created_at", { ascending: true })
-        .range(from, to)
-    ),
+    supabase
+      .from("registrations")
+      .select("id", { count: "exact", head: true })
+      .eq("webinar_id", webinarId)
+      .eq("scheduled_start_at", target),
     supabase
       .from("offers")
       .select("pitch_start_seconds, show_at_seconds")
@@ -1664,6 +1677,7 @@ export async function getLiveDetail(
         .from("offer_clicks")
         .select("viewer_key, session_start")
         .eq("webinar_id", webinarId)
+        .eq("session_start", target)
         .order("clicked_at", { ascending: true })
         .range(from, to)
     ),
@@ -1672,19 +1686,32 @@ export async function getLiveDetail(
         .from("purchases")
         .select("id, session_start, transaction_id, price_value")
         .eq("webinar_id", webinarId)
+        .eq("session_start", target)
         .eq("event", "PURCHASE_APPROVED")
         .order("occurred_at", { ascending: true })
         .range(from, to)
     ),
   ]);
 
+  // Nome/e-mail só de quem de fato entrou nesta live.
+  const attendeeRegIds = [
+    ...new Set(sessionRows.map((r) => r.registration_id).filter((v): v is string => !!v)),
+  ];
   const regById = new Map<string, Reg>();
-  for (const r of regList) regById.set(r.id, r);
+  for (let i = 0; i < attendeeRegIds.length; i += 200) {
+    const { data, error } = await supabase
+      .from("registrations")
+      .select("id, name, email, scheduled_start_at")
+      .in("id", attendeeRegIds.slice(i, i + 200))
+      .returns<Reg[]>();
+    if (error) throw new Error(`Falha ao ler métricas: ${error.message}`);
+    for (const r of data ?? []) regById.set(r.id, r);
+  }
 
   const rows = sessionRows.filter(
     (r) => isoKey(r.session_start) === target && withinLive(r.first_seen_at, target, duration)
   );
-  const registered = regList.filter((r) => isoKey(r.scheduled_start_at) === target).length;
+  const registered = registeredCount ?? 0;
 
   const locationOf = (r: Row) => {
     const place = [r.city, r.region].filter(Boolean).join(", ");

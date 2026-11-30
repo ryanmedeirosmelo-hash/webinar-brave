@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SubmitButton } from "@/components/SubmitButton";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { updateWebinar } from "@/app/admin/actions";
 import { PublicLinkActions } from "@/components/PublicLinkActions";
@@ -153,7 +154,7 @@ export default async function StepInicio({
       </div>
 
       <div className="mt-6 flex justify-end">
-        <button className={saveBtn}>Continuar ›</button>
+        <SubmitButton className={saveBtn}>Continuar ›</SubmitButton>
       </div>
     </form>
   );
