@@ -16,14 +16,6 @@ import { publicLocaleFor } from "@/lib/public-locale";
 // Cada página é derivada do webinar solicitado; não pode reutilizar o HTML de outro slug.
 export const dynamic = "force-dynamic";
 
-const thankYouLanguageOverrides: Record<string, string> = {
-  "salud-natural": "es-ES",
-  "salud-natural-2": "es-ES",
-  higado: "es-ES",
-  "higado-2": "es-ES",
-  "webinar-br-grupo": "pt-BR",
-};
-
 export async function generateMetadata({
   params,
 }: {
@@ -49,7 +41,9 @@ export default async function ThankYouPage({
   if (!webinar) notFound();
 
   const title = displayTitle(webinar.title);
-  const language = thankYouLanguageOverrides[slug] ?? webinar.language;
+  // O idioma vem do próprio webinar (etapa Início do painel), como nas demais
+  // páginas do lead — sem lista de slugs fixa no código.
+  const language = webinar.language;
   const locale = publicLocaleFor(language);
   const presenterName = webinar.presenter_name?.trim() || null;
   const brandName = presenterName || title;
