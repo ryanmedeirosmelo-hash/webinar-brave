@@ -7,6 +7,13 @@ import { publicLocaleFor } from "@/lib/public-locale";
 
 type MsgData = { author_name: string; message: string; own?: boolean };
 
+/** Mensagens mantidas na tela. Depois de 1h de aula o chat passa de mil
+ *  itens; renderizar todos pesa no celular e ninguém rola até o começo. */
+const MAX_RENDERED = 200;
+
+/** Distância do fim (px) que ainda conta como "acompanhando o chat". */
+const NEAR_BOTTOM_PX = 80;
+
 type Item =
   | { kind: "msg"; id: string; at: number; data: MsgData }
   | { kind: "sale"; id: string; at: number; data: RoomSale };
@@ -187,10 +194,33 @@ export function SimulatedChat({
     else high = middle;
   }
   const visible = useMemo(() => timeline.slice(0, low), [timeline, low]);
+  const rendered = useMemo(() => visible.slice(-MAX_RENDERED), [visible]);
+
+  // Só desce sozinho quem está no fim do chat. Quem subiu para ler uma
+  // mensagem não é arrancado de lá a cada mensagem nova: ganha um aviso.
+  const stickRef = useRef(true);
+  const [atBottom, setAtBottom] = useState(true);
+  const [seenCount, setSeenCount] = useState(0);
+  const unseen = atBottom ? 0 : Math.max(0, visible.length - seenCount);
+
+  function onScroll() {
+    const el = boxRef.current;
+    if (!el) return;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
+    stickRef.current = near;
+    setAtBottom(near);
+    if (near) setSeenCount(visible.length);
+  }
+
+  function scrollToBottom(smooth = false) {
+    const el = boxRef.current;
+    if (!el) return;
+    stickRef.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  }
 
   useEffect(() => {
-    const el = boxRef.current;
-    if (el) el.scrollTop = el.scrollHeight; // auto-scroll
+    if (stickRef.current) scrollToBottom();
   }, [visible.length]);
 
   function submit(e: React.FormEvent) {
@@ -198,6 +228,8 @@ export function SimulatedChat({
     const text = draft.trim();
     if (!text) return;
     seq.current += 1;
+    // A própria mensagem sempre aparece: volta para o fim do chat.
+    stickRef.current = true;
     setMine((prev) => [...prev, { id: `me-${seq.current}`, at: Math.max(0, elapsed), message: text }]);
     setDraft("");
   }
@@ -217,7 +249,12 @@ export function SimulatedChat({
         </span>
       </div>
 
-      <div ref={boxRef} className="flex-1 space-y-3.5 overflow-y-auto px-4 py-3.5">
+      <div className="relative min-h-0 flex-1">
+      <div
+        ref={boxRef}
+        onScroll={onScroll}
+        className="h-full space-y-3.5 overflow-y-auto px-4 py-3.5 [overflow-anchor:auto]"
+      >
         {visible.length === 0 && (
           <p className="text-[14px] text-[var(--hw-muted)]">
             {locale === "es"
@@ -225,7 +262,7 @@ export function SimulatedChat({
               : "As mensagens aparecerão durante a aula…"}
           </p>
         )}
-        {visible.map((item) => (
+        {rendered.map((item) => (
           <ChatRow
             key={`${item.kind}:${item.id}`}
             item={item}
@@ -235,6 +272,19 @@ export function SimulatedChat({
             locale={locale}
           />
         ))}
+      </div>
+      {unseen > 0 && (
+        <button
+          type="button"
+          onClick={() => scrollToBottom(true)}
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-[var(--hw-red)] px-4 py-2 text-[13px] font-semibold text-white shadow-lg"
+        >
+          ↓{" "}
+          {locale === "es"
+            ? `${unseen} ${unseen === 1 ? "mensaje nuevo" : "mensajes nuevos"}`
+            : `${unseen} ${unseen === 1 ? "nova mensagem" : "novas mensagens"}`}
+        </button>
+      )}
       </div>
 
       <form onSubmit={submit} className="flex items-center gap-2 border-t border-[var(--hw-border)] p-3">

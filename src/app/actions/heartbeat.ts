@@ -22,7 +22,16 @@ async function withClientInfo(row: Record<string, unknown>) {
  * Se a função ainda não existir no banco (deploy antes da migration), cai no
  * upsert antigo — as métricas continuam sendo gravadas, só sem o minuto.
  */
-async function writeBeat(row: Record<string, unknown>, positionSeconds: number) {
+/**
+ * Devolve se a atribuição A/B desta sessão está registrada. A atribuição é
+ * idempotente, então só precisa acontecer uma vez por sessão: o player para de
+ * pedi-la assim que recebe `true` (antes ela rodava a cada 20s, para sempre).
+ */
+async function writeBeat(
+  row: Record<string, unknown>,
+  positionSeconds: number,
+  attribute: boolean
+): Promise<boolean> {
   const supabase = supabaseAdmin();
   const full = await withClientInfo(row);
   // A função lê `position_seconds`/`minute`; o upsert legado usa as colunas.
@@ -32,16 +41,18 @@ async function writeBeat(row: Record<string, unknown>, positionSeconds: number) 
     minute: Math.floor(positionSeconds / 60),
   };
 
+  const attributeOnce = () =>
+    attribute
+      ? attributeAB(String(row.webinar_id), { viewerKey: String(row.viewer_key) })
+      : Promise.resolve(true);
+
   const { error } = await supabase.rpc("record_watch_beat", { p: payload });
-  if (!error) {
-    await attributeAB(String(row.webinar_id), { viewerKey: String(row.viewer_key) });
-    return;
-  }
+  if (!error) return attributeOnce();
 
   // fallback (função ausente): upsert direto, como antes.
   const legacy = { ...full, last_seen_at: new Date().toISOString() };
   const { error: fallbackError } = await supabase.from("watch_sessions").upsert(legacy, { onConflict: "viewer_key" });
-  if (!fallbackError) await attributeAB(String(row.webinar_id), { viewerKey: String(row.viewer_key) });
+  return fallbackError ? false : attributeOnce();
 }
 
 /**
@@ -78,9 +89,11 @@ export async function getRecordedPlaybackPosition(token: string): Promise<number
 export async function recordHeartbeat(
   token: string,
   positionSeconds: number,
-  sessionStartIso?: string
-) {
-  if (!token) return;
+  sessionStartIso?: string,
+  /** Clientes antigos não mandam: mantém a atribuição a cada batida. */
+  attribute = true
+): Promise<boolean> {
+  if (!token) return false;
   const supabase = supabaseAdmin();
 
   const { data: reg } = await supabase
@@ -88,7 +101,7 @@ export async function recordHeartbeat(
     .select("id, webinar_id")
     .eq("access_token", token)
     .single();
-  if (!reg) return;
+  if (!reg) return false;
 
   const pos = Math.max(0, Math.floor(positionSeconds || 0));
   const session = sessionStartIso || null;
@@ -99,7 +112,7 @@ export async function recordHeartbeat(
     last_position_seconds: pos,
   };
   if (session) row.session_start = session; // sem sessão: não mexe na coluna
-  await writeBeat(row, pos);
+  return writeBeat(row, pos, attribute);
 }
 
 /** Espectador SEM inscrição (link público / sala de espera na landing).
@@ -108,9 +121,10 @@ export async function recordAnonHeartbeat(
   webinarId: string,
   anonId: string,
   positionSeconds: number,
-  sessionStartIso?: string
-) {
-  if (!webinarId || !anonId) return;
+  sessionStartIso?: string,
+  attribute = true
+): Promise<boolean> {
+  if (!webinarId || !anonId) return false;
 
   const pos = Math.max(0, Math.floor(positionSeconds || 0));
   const session = sessionStartIso || null;
@@ -121,5 +135,5 @@ export async function recordAnonHeartbeat(
     last_position_seconds: pos,
   };
   if (session) row.session_start = session;
-  await writeBeat(row, pos);
+  return writeBeat(row, pos, attribute);
 }

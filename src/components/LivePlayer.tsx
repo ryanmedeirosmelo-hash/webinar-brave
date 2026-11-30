@@ -141,6 +141,9 @@ const CONNECTING_MIN_SECONDS = 3;
  *  esconder para sempre o botão de tocar/ativar o som. */
 const CONNECTING_MAX_MS = 8000;
 
+/** Antecedência com que a imagem da oferta é baixada antes do pitch. */
+const OFFER_IMAGE_PRELOAD_SECONDS = 30;
+
 /** Antecedência com que a sala prepara o vídeo durante a contagem. */
 const PRELOAD_BEFORE_SECONDS = 60;
 
@@ -655,15 +658,24 @@ export function LivePlayer({
       }
     }
 
+    // A atribuição A/B só precisa ser gravada uma vez por sessão.
+    let attributed = false;
+    const markAttributed = (ok: boolean) => {
+      if (ok) attributed = true;
+    };
     const beat = () => {
       const video = videoRef.current;
       if (phase !== "live" || !video || video.paused || video.ended) return;
       const currentPosition = Math.floor(playbackPositionRef.current);
       const pos = durationSeconds > 0 ? Math.min(currentPosition, durationSeconds) : currentPosition;
       if (registrationToken) {
-        recordHeartbeat(registrationToken, pos, scheduledStartAtIso).catch(() => {});
+        recordHeartbeat(registrationToken, pos, scheduledStartAtIso, !attributed)
+          .then(markAttributed)
+          .catch(() => {});
       } else if (webinarId && anonId) {
-        recordAnonHeartbeat(webinarId, anonId, pos, scheduledStartAtIso).catch(() => {});
+        recordAnonHeartbeat(webinarId, anonId, pos, scheduledStartAtIso, !attributed)
+          .then(markAttributed)
+          .catch(() => {});
       }
     };
     beat(); // bate na hora que entra
@@ -882,6 +894,23 @@ export function LivePlayer({
   // chat e, ao ser liberada, assume a aba automaticamente.
   const visibleOffer = findVisibleOffer(offers, elapsed, { forceVisible: draftMode });
   const visibleOfferId = visibleOffer?.id;
+
+  // Imagem da próxima oferta: começa a baixar 30s antes do pitch, para o card
+  // não surgir sem a imagem justo no momento mais importante da aula.
+  const upcomingOffer = offers.find(
+    (o) =>
+      !o.disabled &&
+      o.show_at_seconds > elapsed &&
+      o.show_at_seconds - elapsed <= OFFER_IMAGE_PRELOAD_SECONDS
+  );
+  const upcomingOfferImage = upcomingOffer
+    ? upcomingOffer.image_desktop_url ?? upcomingOffer.image_url
+    : null;
+  useEffect(() => {
+    if (!upcomingOfferImage) return;
+    const image = new Image();
+    image.src = upcomingOfferImage;
+  }, [upcomingOfferImage]);
 
   useEffect(() => {
     if (!visibleOfferId) {
