@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { webinarMetadata } from "@/lib/webinar-metadata";
-import { trackingConfig } from "@/lib/tracking";
+import { trackingConfigFor } from "@/lib/tracking";
 import { WebinarTracking } from "@/components/WebinarTracking";
 import { CaptureLanding } from "@/components/CaptureLanding";
 import { getActiveSingleWebinar } from "@/lib/public-webinar";
@@ -29,7 +29,7 @@ export default async function RegistrationPage({
 
   return (
     <>
-      <WebinarTracking config={trackingConfig(webinar.integrations)} scope={webinar.id} />
+      <WebinarTracking config={trackingConfigFor(webinar)} scope={webinar.id} />
       <CaptureLanding webinar={webinar} />
     </>
   );

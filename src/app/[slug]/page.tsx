@@ -13,7 +13,7 @@ import {
   toPublicWebinar,
 } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
-import { trackingConfig } from "@/lib/tracking";
+import { trackingConfigFor } from "@/lib/tracking";
 import { leadTargets, WebinarTracking } from "@/components/WebinarTracking";
 
 // Sala de espera = contagem regressiva: precisa renderizar a cada acesso
@@ -31,7 +31,7 @@ export default async function WebinarLandingPage({ params }: PageProps) {
   const { slug } = await params;
   const webinar = await getActiveSingleWebinar(slug);
   if (!webinar) notFound();
-  const tracking = trackingConfig(webinar.integrations);
+  const tracking = trackingConfigFor(webinar);
   const trackingScripts = <WebinarTracking config={tracking} scope={webinar.id} />;
 
   // Fluxo RECORRENTE (aula-seg/aula-qui): exige cadastro (nome/email/telefone) pra

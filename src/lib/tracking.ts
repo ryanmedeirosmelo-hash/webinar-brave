@@ -51,3 +51,22 @@ export function hasTracking(config: TrackingConfig) {
     config.facebookPixelId || config.tiktokPixelId || config.gtmId || config.customScript
   );
 }
+
+/**
+ * GTM que antes ficava fixo no layout raiz para a página /webinar-es. Vale
+ * como padrão desse webinar enquanto nenhum GTM for configurado na etapa
+ * Integrações — assim o rastreio não para no deploy. Configurado no painel,
+ * o valor de lá prevalece.
+ */
+const DEFAULT_GTM_BY_SLUG: Record<string, string> = {
+  "webinar-es": "GTM-KBSNDJDD",
+};
+
+/** Configuração de rastreio do webinar, com o padrão legado por slug. */
+export function trackingConfigFor(webinar: {
+  slug: string;
+  integrations: Record<string, unknown> | null | undefined;
+}): TrackingConfig {
+  const config = trackingConfig(webinar.integrations);
+  return config.gtmId ? config : { ...config, gtmId: DEFAULT_GTM_BY_SLUG[webinar.slug] ?? null };
+}

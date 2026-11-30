@@ -73,7 +73,7 @@ export default async function AdminWebinarsPage() {
   const liveNowCount = Object.values(liveState).filter((s) => s.isLive).length;
 
   return (
-    <div className="p-8 max-w-5xl">
+    <div className="p-4 sm:p-8 max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Webinars</h1>
@@ -116,7 +116,7 @@ export default async function AdminWebinarsPage() {
           {list.map((w) => (
             <div
               key={w.id}
-              className="group flex items-center gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/40 p-4 shadow-sm shadow-black/10 transition hover:border-slate-700 hover:bg-slate-900/70"
+              className="group flex flex-wrap items-center gap-x-4 gap-y-3 sm:flex-nowrap rounded-2xl border border-slate-800/80 bg-slate-900/40 p-4 shadow-sm shadow-black/10 transition hover:border-slate-700 hover:bg-slate-900/70"
             >
               <Link
                 href={`/admin/webinars/${w.id}`}
@@ -146,7 +146,7 @@ export default async function AdminWebinarsPage() {
                 <TypeBadge type={w.type} />
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2">
                 {w.status !== "active" && (
                   <form action={publishWebinar}>
                     <input type="hidden" name="id" value={w.id} />

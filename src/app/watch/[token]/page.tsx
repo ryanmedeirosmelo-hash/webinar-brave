@@ -8,7 +8,7 @@ import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import { getRoomContent } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
-import { trackingConfig } from "@/lib/tracking";
+import { trackingConfigFor } from "@/lib/tracking";
 import { leadEventId } from "@/lib/lead-event";
 import { leadTargets, WebinarTracking } from "@/components/WebinarTracking";
 import { LeadEvent } from "@/components/LeadTracking";
@@ -67,7 +67,7 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
       .maybeSingle<{ last_position_seconds: number | null }>(),
   ]);
   if (!webinar) notFound();
-  const tracking = trackingConfig(webinar.integrations);
+  const tracking = trackingConfigFor(webinar);
 
   return (
     <main className="min-h-full">

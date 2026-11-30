@@ -17,7 +17,10 @@ export async function GET(
   return new Response(data, {
     headers: {
       "content-type": data.type || "image/png",
-      "cache-control": "public, max-age=3600",
+      // Cada upload ganha um nome novo (<webinar>/<timestamp>.ext) e nunca é
+      // sobrescrito: dá para guardar no navegador e no CDN para sempre. Antes
+      // (max-age sem s-maxage) cada visita chamava a função e baixava do Storage.
+      "cache-control": "public, max-age=31536000, s-maxage=31536000, immutable",
     },
   });
 }

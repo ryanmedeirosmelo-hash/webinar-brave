@@ -3,7 +3,7 @@ import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import type { PublicWebinarRoomData } from "@/lib/public-webinar";
-import { trackingConfig } from "@/lib/tracking";
+import { trackingConfigFor } from "@/lib/tracking";
 import { WebinarTracking } from "./WebinarTracking";
 
 type Props = PublicWebinarRoomData & {
@@ -20,7 +20,7 @@ export function PublicWebinarRoom({
 }: Props) {
   return (
     <main className="min-h-full">
-      <WebinarTracking config={trackingConfig(webinar.integrations)} scope={webinar.id} />
+      <WebinarTracking config={trackingConfigFor(webinar)} scope={webinar.id} />
       <LivePlayer
         title={webinar.title}
         presenterName={webinar.presenter_name}

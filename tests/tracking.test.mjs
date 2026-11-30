@@ -41,3 +41,14 @@ test('lead event id is stable per registration and does not expose the access to
   assert.match(leadEventId(token), /^lead_[0-9a-f]{32}$/);
   assert.ok(!leadEventId(token).includes(token.slice(0, 8)));
 });
+
+import { trackingConfigFor } from '../src/lib/tracking.ts';
+
+test('legacy GTM stays on /webinar-es until one is configured in the panel', () => {
+  assert.equal(trackingConfigFor({ slug: 'webinar-es', integrations: {} }).gtmId, 'GTM-KBSNDJDD');
+  assert.equal(
+    trackingConfigFor({ slug: 'webinar-es', integrations: { gtm: { enabled: true, value: 'GTM-NEW123' } } }).gtmId,
+    'GTM-NEW123'
+  );
+  assert.equal(trackingConfigFor({ slug: 'outro', integrations: {} }).gtmId, null);
+});
