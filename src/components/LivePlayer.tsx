@@ -10,6 +10,7 @@ import {
 import { SimulatedChat } from "./SimulatedChat";
 import { findVisibleOffer, TimedOffer } from "./TimedOffer";
 import { SupportBox } from "./SupportBox";
+import { CountdownActions } from "./CountdownActions";
 import { displayTitle } from "./Brand";
 import { publicLocaleFor } from "@/lib/public-locale";
 import {
@@ -19,7 +20,7 @@ import {
   HwLiveBadge,
   HwPage,
 } from "./HwKit";
-import type { ChatMessage, Offer, SalesNotification, AudienceMode } from "@/types/db";
+import type { RoomChatMessage, RoomOffer, RoomSale, AudienceMode } from "@/types/db";
 
 type AudienceConfig = { enabled: boolean; mode: AudienceMode; min: number; max: number };
 
@@ -28,6 +29,8 @@ type Props = {
   presenterName?: string | null;
   /** Foto de quem apresenta (webinar.presenter_avatar_url), opcional. */
   presenterAvatarUrl?: string | null;
+  /** Imagem exibida enquanto o vídeo carrega (em vez da tela preta). */
+  posterUrl?: string | null;
   /** Marca do webinar (logo/wordmark) exibida no header e nas telas de estado. */
   brandName?: string | null;
   logoUrl?: string | null;
@@ -41,9 +44,9 @@ type Props = {
   /** Fuso do webinar — define até que horas a oferta continua na tela de
    *  encerrado (POST_LIVE_OFFER_UNTIL). Sem ele, a tela fica sem oferta. */
   timezone?: string | null;
-  messages: ChatMessage[];
-  offers: Offer[];
-  sales: SalesNotification[];
+  messages: RoomChatMessage[];
+  offers: RoomOffer[];
+  sales: RoomSale[];
   salesTitle?: string | null;
   autoplay?: boolean;
   fullscreen?: boolean;
@@ -70,6 +73,12 @@ type Props = {
   previewMode?: boolean;
   /** Revisão local: sem heartbeat, trava de replay ou tracking de oferta. */
   draftMode?: boolean;
+  /** .ics desta sessão (link pessoal ou sala pública) para a contagem. */
+  calendarIcsHref?: string | null;
+  /** Convite do grupo de WhatsApp da turma, exibido na contagem. */
+  whatsappGroupUrl?: string | null;
+  /** Chegou agora do formulário: a contagem confirma a inscrição. */
+  justRegistered?: boolean;
 };
 
 type Phase = "before" | "live" | "ended";
@@ -123,8 +132,50 @@ function unlockScreenOrientation() {
   }
 }
 
-/** Segundos de "<apresentador> está se conectando…" no início da transmissão. */
-const CONNECTING_SECONDS = 6;
+/** Mínimo de "<apresentador> está se conectando…" no início da transmissão:
+ *  evita o vídeo estourar seco logo após a contagem. Depois disso o aviso só
+ *  fica enquanto o vídeo não começou a tocar de fato. */
+const CONNECTING_MIN_SECONDS = 3;
+
+/** Teto do aviso de conexão: rede lenta ou autoplay bloqueado não podem
+ *  esconder para sempre o botão de tocar/ativar o som. */
+const CONNECTING_MAX_MS = 8000;
+
+/** Antecedência com que a imagem da oferta é baixada antes do pitch. */
+const OFFER_IMAGE_PRELOAD_SECONDS = 30;
+
+/** Antecedência com que a sala carrega o hls.js durante a contagem. */
+const PRELOAD_BEFORE_SECONDS = 60;
+
+/** Antecedência da pré-conexão ao servidor do vídeo. Curta de propósito: o
+ *  navegador fecha conexão ociosa em ~10s, então abrir cedo seria desperdício. */
+const PRECONNECT_BEFORE_SECONDS = 6;
+
+function isHlsUrl(url: string) {
+  return /\.m3u8(\?|$)/i.test(url);
+}
+
+function isSafariBrowser() {
+  return (
+    typeof navigator !== "undefined" &&
+    /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)
+  );
+}
+
+/** Origem de onde o vídeo será baixado. O upload próprio (`/v/<id>`)
+ *  redireciona para o Storage do Supabase, então é lá que vale aquecer. */
+function videoOrigin(url: string): string | null {
+  try {
+    if (url.startsWith("/v/")) {
+      const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      return supabase ? new URL(supabase).origin : null;
+    }
+    const origin = new URL(url, window.location.href).origin;
+    return origin === window.location.origin ? null : origin;
+  } catch {
+    return null;
+  }
+}
 
 /** Tempo parado até a barra de volume/tela cheia sumir de novo. */
 const CONTROLS_IDLE_MS = 2800;
@@ -166,6 +217,7 @@ export function LivePlayer({
   title,
   presenterName,
   presenterAvatarUrl,
+  posterUrl,
   brandName,
   logoUrl,
   accentColor,
@@ -191,6 +243,9 @@ export function LivePlayer({
   thankYouPath,
   previewMode,
   draftMode,
+  calendarIcsHref,
+  whatsappGroupUrl,
+  justRegistered,
 }: Props) {
   void autoplay; // o simulated-live sempre força play; mantido p/ futuras opções
   const locale = publicLocaleFor(language);
@@ -242,6 +297,10 @@ export function LivePlayer({
   const [controlsVisible, setControlsVisible] = useState(false);
   /** A reprodução parou e o próprio player não conseguiu retomar sozinho. */
   const [paused, setPaused] = useState(false);
+  /** O vídeo já tocou ao menos uma vez nesta fase ao vivo. */
+  const [hasPlayed, setHasPlayed] = useState(false);
+  /** O aviso de conexão já esperou o bastante (ou o autoplay foi recusado). */
+  const [connectGaveUp, setConnectGaveUp] = useState(false);
   // A oferta assume este mesmo espaço quando é liberada. Quem quiser continuar
   // acompanhando as mensagens pode voltar ao chat sem sair da aula.
   const [sidePanelTab, setSidePanelTab] = useState<SidePanelTab>("chat");
@@ -603,15 +662,24 @@ export function LivePlayer({
       }
     }
 
+    // A atribuição A/B só precisa ser gravada uma vez por sessão.
+    let attributed = false;
+    const markAttributed = (ok: boolean) => {
+      if (ok) attributed = true;
+    };
     const beat = () => {
       const video = videoRef.current;
       if (phase !== "live" || !video || video.paused || video.ended) return;
       const currentPosition = Math.floor(playbackPositionRef.current);
       const pos = durationSeconds > 0 ? Math.min(currentPosition, durationSeconds) : currentPosition;
       if (registrationToken) {
-        recordHeartbeat(registrationToken, pos, scheduledStartAtIso).catch(() => {});
+        recordHeartbeat(registrationToken, pos, scheduledStartAtIso, !attributed)
+          .then(markAttributed)
+          .catch(() => {});
       } else if (webinarId && anonId) {
-        recordAnonHeartbeat(webinarId, anonId, pos, scheduledStartAtIso).catch(() => {});
+        recordAnonHeartbeat(webinarId, anonId, pos, scheduledStartAtIso, !attributed)
+          .then(markAttributed)
+          .catch(() => {});
       }
     };
     beat(); // bate na hora que entra
@@ -634,10 +702,8 @@ export function LivePlayer({
     const video = videoRef.current;
     if (!video || phase !== "live" || !videoUrl) return;
 
-    const isHls = /\.m3u8(\?|$)/i.test(videoUrl);
-    const isSafari =
-      typeof navigator !== "undefined" &&
-      /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+    const isHls = isHlsUrl(videoUrl);
+    const isSafari = isSafariBrowser();
 
     if (isHls && !isSafari) {
       let hls: { destroy: () => void } | null = null;
@@ -696,7 +762,9 @@ export function LivePlayer({
         video.currentTime = position;
         positioned = true;
       }
-      if (video.paused) video.play().catch(() => {});
+      // Recusa do autoplay (ex.: iPhone em modo de economia): tira o aviso de
+      // conexão na hora para o botão de tocar/ativar o som aparecer.
+      if (video.paused) video.play().catch(() => setConnectGaveUp(true));
     };
     video.addEventListener("canplay", resume);
 
@@ -742,6 +810,33 @@ export function LivePlayer({
       video.removeEventListener("seeking", onSeeking);
     };
   }, [durationSeconds, phase, previewMode]);
+
+  // Último minuto da contagem: já carrega o hls.js; nos segundos finais abre a
+  // conexão com o servidor do vídeo — a aula começa sem a espera de rede no 0:00.
+  const preloadWindow =
+    phase === "before" && scheduledElapsed >= -PRELOAD_BEFORE_SECONDS && Boolean(videoUrl);
+  const preconnectWindow = preloadWindow && scheduledElapsed >= -PRECONNECT_BEFORE_SECONDS;
+  useEffect(() => {
+    if (preloadWindow && isHlsUrl(videoUrl) && !isSafariBrowser()) import("hls.js").catch(() => {});
+  }, [preloadWindow, videoUrl]);
+  useEffect(() => {
+    if (!preconnectWindow) return;
+    const origin = videoOrigin(videoUrl);
+    // O link fica no documento: a conexão é usada logo em seguida pelo vídeo.
+    if (origin && !document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+      const link = document.createElement("link");
+      link.rel = "preconnect";
+      link.href = origin;
+      document.head.appendChild(link);
+    }
+  }, [preconnectWindow, videoUrl]);
+
+  // Teto do aviso de conexão a partir da entrada na fase ao vivo.
+  useEffect(() => {
+    if (phase !== "live" || previewMode) return;
+    const id = setTimeout(() => setConnectGaveUp(true), CONNECTING_MAX_MS);
+    return () => clearTimeout(id);
+  }, [phase, previewMode]);
 
   // Modo relógio: mantém o vídeo junto da turma. Além do tique de 1s, corrige
   // no instante em que a pessoa volta para a aba e a cada retomada da
@@ -803,6 +898,23 @@ export function LivePlayer({
   // chat e, ao ser liberada, assume a aba automaticamente.
   const visibleOffer = findVisibleOffer(offers, elapsed, { forceVisible: draftMode });
   const visibleOfferId = visibleOffer?.id;
+
+  // Imagem da próxima oferta: começa a baixar 30s antes do pitch, para o card
+  // não surgir sem a imagem justo no momento mais importante da aula.
+  const upcomingOffer = offers.find(
+    (o) =>
+      !o.disabled &&
+      o.show_at_seconds > elapsed &&
+      o.show_at_seconds - elapsed <= OFFER_IMAGE_PRELOAD_SECONDS
+  );
+  const upcomingOfferImage = upcomingOffer
+    ? upcomingOffer.image_desktop_url ?? upcomingOffer.image_url
+    : null;
+  useEffect(() => {
+    if (!upcomingOfferImage) return;
+    const image = new Image();
+    image.src = upcomingOfferImage;
+  }, [upcomingOfferImage]);
 
   useEffect(() => {
     if (!visibleOfferId) {
@@ -895,20 +1007,37 @@ export function LivePlayer({
         presenterName={presenterName}
         presenterAvatarUrl={presenterAvatarUrl}
         language={language}
+        confirmed={justRegistered}
+        actions={
+          <CountdownActions
+            title={shownTitle}
+            startIso={scheduledStartAtIso}
+            durationSeconds={durationSeconds}
+            icsHref={calendarIcsHref}
+            whatsappGroupUrl={whatsappGroupUrl}
+            language={language}
+          />
+        }
       />
     );
   }
 
   // ---------- FASE: AO VIVO ----------
   const viewers = fakeViewers(elapsed, durationSeconds, audience);
-  // Breve "conectando" no início: evita o vídeo estourar seco após a contagem.
-  // O vídeo já carrega por trás e é revelado quando o overlay sai.
-  const connecting = !previewMode && elapsed < CONNECTING_SECONDS;
+  // "Conectando" até o vídeo tocar de fato (com mínimo no início da aula e um
+  // teto): quem tem rede rápida não espera à toa, quem tem rede lenta não vê
+  // tela preta. O vídeo carrega por trás e é revelado quando o aviso sai.
+  const connecting =
+    !previewMode &&
+    (elapsed < CONNECTING_MIN_SECONDS || (!hasPlayed && !connectGaveUp));
 
   return shell(
-    <div className="mx-auto grid max-w-[1400px] gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+    /* Celular: a sala ocupa exatamente a tela abaixo do topo — vídeo em cima e
+       o painel de chat/oferta no resto, com o campo de mensagem sempre visível
+       e a oferta aparecendo sem rolar. Computador: vídeo + coluna lateral. */
+    <div className="mx-auto flex h-[calc(100dvh-3.5rem)] max-w-[1400px] flex-col gap-3 px-3 py-3 sm:px-6 lg:grid lg:h-auto lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-5 lg:py-5">
       {/* ---- Coluna do player ---- */}
-      <div className="space-y-4">
+      <div className="shrink-0 space-y-3 lg:space-y-4">
         <div
           ref={playerRef}
           /* `relative` só fora da tela cheia por CSS: as duas classes de
@@ -920,7 +1049,7 @@ export function LivePlayer({
               ? "fixed inset-0 z-50 h-dvh w-dvw rounded-none"
               : nativeFullscreen
                 ? "relative h-dvh w-dvw rounded-none"
-                : "relative aspect-video rounded-2xl"
+                : "relative aspect-video max-h-[45dvh] w-full rounded-xl lg:max-h-none lg:rounded-2xl"
           }`}
           /* Mouse: a barra segue o ponteiro sobre o player. Toque: um toque
              na área do vídeo mostra, outro esconde. */
@@ -941,6 +1070,7 @@ export function LivePlayer({
         >
           <video
             ref={videoRef}
+            poster={posterUrl || undefined}
             autoPlay
             muted={previewMode ? false : muted}
             playsInline
@@ -951,6 +1081,7 @@ export function LivePlayer({
             disablePictureInPicture={!previewMode}
             onContextMenu={(e) => e.preventDefault()}
             className={`h-full w-full object-contain object-center ${previewMode ? "" : "pointer-events-none"}`}
+            onPlaying={() => setHasPlayed(true)}
             onTimeUpdate={(event) => updatePlaybackPosition(event.currentTarget.currentTime)}
             onEnded={() => {
               updatePlaybackPosition(durationSeconds);
@@ -1154,11 +1285,13 @@ export function LivePlayer({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-[20px] font-bold leading-snug tracking-tight sm:text-[22px]">
+            <h1 className="line-clamp-2 text-[16px] font-bold leading-snug tracking-tight sm:text-[20px] lg:line-clamp-none lg:text-[22px]">
               {shownTitle}
             </h1>
           </div>
-          <div className="flex items-center gap-3">
+          {/* No celular o espaço vai para o chat; o nome de quem apresenta
+              continua no chat e no topo. */}
+          <div className="hidden items-center gap-3 sm:flex">
             <HwAvatar
               name={presenterName || brand}
               size={40}
@@ -1183,7 +1316,7 @@ export function LivePlayer({
       {/* O painel lateral/abaixo preserva o espaço e o tamanho do chat. Quando
           a oferta libera, ela toma esse mesmo lugar; Chat continua acessível
           pela aba sem tirar a pessoa da transmissão. */}
-      <div className="flex h-[60vh] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-[var(--hw-border)] bg-[var(--hw-surface)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-96px)]">
+      <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--hw-border)] bg-[var(--hw-surface)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-96px)] lg:flex-none">
         <div
           role="tablist"
           aria-label={locale === "es" ? "Panel de la transmisión" : "Painel da transmissão"}

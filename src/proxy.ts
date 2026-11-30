@@ -36,11 +36,7 @@ function toHost(request: NextRequest, target: string) {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const reqHost = (request.headers.get("host") ?? "").toLowerCase();
-  const forwardedHeaders = new Headers(request.headers);
-  forwardedHeaders.set("x-current-path", pathname);
-
-  const continueRequest = () =>
-    NextResponse.next({ request: { headers: forwardedHeaders } });
+  const continueRequest = () => NextResponse.next();
 
   // 1. Domínios "de entrada" (apex/www) mandam tudo pro host de leads.
   if (LEADS_HOST && REDIRECT_TO_LEADS.has(reqHost)) {

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SubmitButton } from "@/components/SubmitButton";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { updateWebinar } from "@/app/admin/actions";
 import { input, label, card, saveBtn } from "../_steps";
@@ -144,7 +145,7 @@ export default async function StepWebinar({
       </div>
 
       <div className="flex justify-end">
-        <button className={saveBtn}>Continuar ›</button>
+        <SubmitButton className={saveBtn}>Continuar ›</SubmitButton>
       </div>
     </form>
   );

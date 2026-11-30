@@ -3,14 +3,14 @@
 import { recordOfferClick } from "@/app/actions/offer-clicks";
 import { publicLocaleFor } from "@/lib/public-locale";
 import { hwButton } from "./HwKit";
-import type { Offer } from "@/types/db";
+import type { RoomOffer } from "@/types/db";
 
-function priceOriginal(o: Offer): string | null {
+function priceOriginal(o: RoomOffer): string | null {
   if (o.price_original_text) return o.price_original_text;
   if (o.original_price != null) return `R$ ${o.original_price.toFixed(2).replace(".", ",")}`;
   return null;
 }
-function priceOffer(o: Offer): string | null {
+function priceOffer(o: RoomOffer): string | null {
   if (o.price_offer_text) return o.price_offer_text;
   if (o.offer_price != null) return `R$ ${o.offer_price.toFixed(2).replace(".", ",")}`;
   return null;
@@ -19,10 +19,10 @@ function priceOffer(o: Offer): string | null {
 /** A mesma regra de visibilidade da oferta precisa ser usada pelo player para
  * trocar o painel de chat pela oferta exatamente no segundo certo. */
 export function findVisibleOffer(
-  offers: Offer[],
+  offers: RoomOffer[],
   elapsed: number,
   { forceVisible = false, stacked = false }: { forceVisible?: boolean; stacked?: boolean } = {}
-): Offer | undefined {
+): RoomOffer | undefined {
   return (
     offers.find(
       (o) =>
@@ -49,7 +49,7 @@ export function TimedOffer({
   forceVisible,
   language,
 }: {
-  offers: Offer[];
+  offers: RoomOffer[];
   elapsed: number;
   /** Revisão local (/rascunho): mostra a oferta mesmo fora do horário dela, pra
    *  conferir o card e o link de checkout sem esperar a hora do pitch. */

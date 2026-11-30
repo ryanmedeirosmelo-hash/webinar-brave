@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/admin-auth";
 import { RascunhoReal } from "./_RascunhoReal";
 import { resolveVideoUrl } from "@/lib/video-source";
-import type { Webinar, ChatMessage, Offer, SalesNotification } from "@/types/db";
+import { getRoomContent, toPublicWebinar } from "@/lib/public-webinar";
+import { supportWhatsAppNumber } from "@/lib/whatsapp";
+import type { Webinar } from "@/types/db";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +26,8 @@ export default async function RascunhoPage({
 }: {
   searchParams: Promise<{ slug?: string; tela?: string; modo?: string }>;
 }) {
+  // Mostra dados reais (chat, ofertas, checkout) — só para quem está logado no painel.
+  await requireAdmin();
   const { slug, tela, modo } = await searchParams;
   const supabase = supabaseAdmin();
 
@@ -31,21 +36,18 @@ export default async function RascunhoPage({
   const webinar = webinars?.[0];
   if (!webinar) notFound();
 
-  const [{ data: messages }, { data: offers }, { data: sales }] = await Promise.all([
-    supabase.from("chat_messages").select("*").eq("webinar_id", webinar.id).order("at_seconds"),
-    supabase.from("offers").select("*").eq("webinar_id", webinar.id).order("show_at_seconds"),
-    supabase.from("sales_notifications").select("*").eq("webinar_id", webinar.id).order("at_seconds"),
-  ]);
+  const { messages, offers, sales } = await getRoomContent(webinar.id);
 
   const videoUrl = resolveVideoUrl(webinar);
 
   return (
     <RascunhoReal
-      webinar={webinar}
+      webinar={toPublicWebinar(webinar)}
       videoUrl={videoUrl}
-      messages={(messages ?? []) as ChatMessage[]}
-      offers={(offers ?? []) as Offer[]}
-      sales={(sales ?? []) as SalesNotification[]}
+      supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
+      messages={messages}
+      offers={offers}
+      sales={sales}
       telaInicial={TELAS.find((t) => t === tela)}
       escuroInicial={modo === "escuro"}
     />

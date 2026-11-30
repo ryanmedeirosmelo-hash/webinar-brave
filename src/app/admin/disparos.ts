@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdmin } from "@/lib/admin-auth";
 import { createClient } from "@supabase/supabase-js";
 import { phoneKey } from "@/lib/phone";
 import { ADMIN_TIMEZONE } from "@/lib/brand";
@@ -60,6 +61,7 @@ function spDayOf(iso: string): string {
  * Sem as envs do CRM devolve mapa vazio (a métrica some do painel, nada quebra).
  */
 export async function getInvitedPhonesByDay(): Promise<Record<string, string[]>> {
+  await requireAdmin();
   const db = crm();
   if (!db) return {};
 
@@ -185,6 +187,7 @@ export type Disparo = {
 };
 
 export async function getDisparos(): Promise<Result<Disparo[]>> {
+  await requireAdmin();
   const db = crm();
   if (!db) return { success: false, error: "Integração com o CRM não configurada (envs CRM_*)." };
 
@@ -257,6 +260,7 @@ export async function getDisparoRecipients(
   stepId: string,
   day: string
 ): Promise<Result<DisparoRecipient[]>> {
+  await requireAdmin();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { success: false, error: "Dia inválido" };
   const db = crm();
   if (!db) return { success: false, error: "Integração com o CRM não configurada (envs CRM_*)." };

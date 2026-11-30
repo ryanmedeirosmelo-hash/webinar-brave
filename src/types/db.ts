@@ -122,3 +122,38 @@ export type Registration = {
   access_token: string;
   created_at: string;
 };
+
+/* ------------------------------------------------------------------ *
+ * Recortes que vão para o navegador do lead. Tudo que um componente
+ * "use client" recebe é serializado no HTML público — por isso as páginas
+ * só buscam e repassam os campos que a tela realmente usa.
+ * ------------------------------------------------------------------ */
+
+/** Webinar sem configurações internas (tokens das integrações, nome interno). */
+export type PublicWebinar = Omit<Webinar, "integrations" | "internal_name">;
+
+export type RoomChatMessage = Pick<ChatMessage, "id" | "at_seconds" | "author_name" | "message">;
+
+export type RoomOffer = Pick<
+  Offer,
+  | "id"
+  | "title"
+  | "body"
+  | "cta_label"
+  | "cta_url"
+  | "show_at_seconds"
+  | "hide_at_seconds"
+  | "image_url"
+  | "image_desktop_url"
+  | "original_price"
+  | "offer_price"
+  | "price_original_text"
+  | "price_offer_text"
+  | "disabled"
+  | "open_same_window"
+>;
+
+export type RoomSale = Pick<
+  SalesNotification,
+  "id" | "at_seconds" | "buyer_name" | "buyer_city" | "product_label"
+>;

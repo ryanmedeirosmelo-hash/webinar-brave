@@ -1,4 +1,8 @@
+import { headers } from "next/headers";
+import { getImageProps } from "next/image";
 import { SignupForm } from "@/components/SignupForm";
+import { leadTargets } from "@/components/WebinarTracking";
+import { trackingConfigFor } from "@/lib/tracking";
 import { displayTitle } from "@/components/Brand";
 import { paragraphs, richText } from "@/lib/rich-text";
 import type { Webinar } from "@/types/db";
@@ -10,7 +14,27 @@ import type { Webinar } from "@/types/db";
  * Todo o conteúdo vem da etapa Login do painel (título, imagem, cores do botão,
  * campos do formulário, barra de progresso) — nada é fixo no código.
  */
-export function CaptureLanding({ webinar }: { webinar: Webinar }) {
+/**
+ * Versões redimensionadas da imagem da captura (srcset). Usamos só `src`,
+ * `srcSet` e `sizes`: sem largura/altura fixas, a imagem mantém a proporção
+ * original da arte — só deixa de baixar o arquivo cheio no celular.
+ */
+function responsiveImage(src: string) {
+  if (!src.startsWith("/")) return { src };
+  const { props } = getImageProps({
+    src,
+    alt: "",
+    width: 1200,
+    height: 800,
+    sizes: "(min-width: 1024px) 560px, 100vw",
+  });
+  return { src: props.src, srcSet: props.srcSet, sizes: props.sizes };
+}
+
+export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
+  // País do visitante pelo cabeçalho que a Vercel já envia — antes o navegador
+  // consultava um serviço externo (ipapi.co) só para pré-selecionar o DDI.
+  const country = (await headers()).get("x-vercel-ip-country")?.toLowerCase() ?? null;
   const isSpanish = /^es(?:-|$)/i.test(webinar.language);
   const heading = webinar.capture_title?.trim() || displayTitle(webinar.title);
   const body = webinar.description?.trim();
@@ -64,6 +88,8 @@ export function CaptureLanding({ webinar }: { webinar: Webinar }) {
                   recurrenceFreq={webinar.recurrence_freq}
                   recurrenceDays={webinar.recurrence_days}
                   formFields={webinar.form_fields}
+                  detectedCountry={country}
+                  leadTargets={leadTargets(trackingConfigFor(webinar))}
                   buttonLabel={
                     webinar.capture_button_label ||
                     (isSpanish ? "Ver transmisión" : "Confirme sua presença")
@@ -79,8 +105,9 @@ export function CaptureLanding({ webinar }: { webinar: Webinar }) {
               <div className="overflow-hidden rounded-[18px]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={image}
+                  {...responsiveImage(image)}
                   alt=""
+                  decoding="async"
                   className="h-full max-h-[300px] w-full object-cover sm:max-h-[400px] lg:max-h-[500px]"
                 />
               </div>

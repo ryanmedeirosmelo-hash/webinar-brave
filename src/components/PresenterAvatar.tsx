@@ -19,8 +19,17 @@ export function PresenterAvatar({
       className="relative block shrink-0 overflow-hidden rounded-full border border-[#e5e5e5] bg-[#f2f2f2]"
       style={{ width: size, height: size }}
     >
-      {/* `unoptimized`: a foto costuma vir do Storage/URL externa do cliente. */}
-      <Image src={src} alt={name} fill sizes={`${size}px`} className="object-cover" unoptimized />
+      {/* Foto enviada pelo painel (/img/…): o Next reduz para o tamanho exibido
+          e converte para WebP — uma foto de celular de vários MB virava um
+          avatar de 30px repetido no chat. URL externa segue como veio. */}
+      <Image
+        src={src}
+        alt={name}
+        fill
+        sizes={`${size}px`}
+        className="object-cover"
+        unoptimized={!src.startsWith("/")}
+      />
     </span>
   );
 }

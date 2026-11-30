@@ -17,6 +17,8 @@ import { registerForSession } from "@/app/actions/registrations";
 import { getRecordedPlaybackPosition } from "@/app/actions/heartbeat";
 import { SupportBox } from "./SupportBox";
 import { TimedOffer } from "./TimedOffer";
+import { trackLead, type LeadTargets } from "./LeadTracking";
+import { CountdownActions } from "./CountdownActions";
 import {
   nextSessionStart,
   zonedParts,
@@ -25,9 +27,8 @@ import {
   POST_LIVE_OFFER_UNTIL,
   REGISTRATION_LEAD_MS,
 } from "@/lib/time";
-import type { Webinar, ChatMessage, Offer, SalesNotification } from "@/types/db";
+import type { PublicWebinar, RoomChatMessage, RoomOffer, RoomSale } from "@/types/db";
 import { FREE_ENTRY_DATES, FREE_ENTRY_SLUGS, PRE_COUNTDOWN_SLUGS } from "@/lib/brand";
-import { supportWhatsAppNumber } from "@/lib/whatsapp";
 import { publicLocaleFor } from "@/lib/public-locale";
 
 type SavedPerson = { name: string; email: string; phone: string };
@@ -37,11 +38,18 @@ type DraftView = "cadastro" | "contagem" | "aovivo" | "encerrada";
 
 type Props = {
   draftView?: DraftView;
-  webinar: Webinar;
+  /** Sem `integrations`: este componente roda no navegador do lead. */
+  webinar: PublicWebinar;
   videoUrl: string;
-  messages: ChatMessage[];
-  offers: Offer[];
-  sales: SalesNotification[];
+  /** WhatsApp de suporte já resolvido no servidor a partir das integrações. */
+  supportWhatsapp?: string | null;
+  /** Pixels/GTM ligados neste webinar — recebem o evento de Lead. */
+  leadTargets?: LeadTargets;
+  /** Convite do grupo de WhatsApp da turma, exibido na contagem. */
+  whatsappGroupUrl?: string | null;
+  messages: RoomChatMessage[];
+  offers: RoomOffer[];
+  sales: RoomSale[];
 };
 
 let clockNow = 0;
@@ -117,7 +125,17 @@ function fmtWhen(ms: number, tz: string, language?: string | null): string {
   }).format(new Date(ms));
 }
 
-export function RegisterGate({ webinar, videoUrl, messages, offers, sales, draftView }: Props) {
+export function RegisterGate({
+  webinar,
+  videoUrl,
+  supportWhatsapp,
+  leadTargets,
+  whatsappGroupUrl,
+  messages,
+  offers,
+  sales,
+  draftView,
+}: Props) {
   const locale = publicLocaleFor(webinar.language);
   // Evita mismatch de hidratação: só calcula horários após montar no cliente.
   const mounted = useSyncExternalStore(
@@ -139,6 +157,8 @@ export function RegisterGate({ webinar, videoUrl, messages, offers, sales, draft
     !draftView && !!session && savedPlaybackPosition(session.token) > 0
   );
   const [pending, setPending] = useState(false);
+  /** Inscreveu-se agora pelo formulário: a contagem confirma a inscrição. */
+  const [justRegistered, setJustRegistered] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** A re-inscrição automática da semana falhou: a pessoa entraria sem existir
    *  como lead, então precisa de um caminho para tentar de novo. */
@@ -150,7 +170,6 @@ export function RegisterGate({ webinar, videoUrl, messages, offers, sales, draft
   const [phoneDigits, setPhoneDigits] = useState(0);
 
   const tz = webinar.timezone;
-  const supportWhatsapp = supportWhatsAppNumber(webinar.integrations);
 
   // O navegador responde de imediato. Em outro aparelho, confirmamos o ponto
   // remoto antes de liberar a continuidade após o encerramento da turma.
@@ -277,6 +296,10 @@ export function RegisterGate({ webinar, videoUrl, messages, offers, sales, draft
       setPending(false);
     }
     if (!r.ok) return setError(r.error);
+    // Só o cadastro feito agora pelo formulário conta como Lead — a
+    // re-inscrição silenciosa de cada semana não infla as conversões.
+    if (r.isNew && leadTargets && !draftView) trackLead(r.leadEventId, leadTargets);
+    setJustRegistered(true);
 
     const p = { name, email, phone };
     const s = { iso: r.scheduledStartAtIso, token: r.token };
@@ -320,6 +343,7 @@ export function RegisterGate({ webinar, videoUrl, messages, offers, sales, draft
         title={webinar.title}
         presenterName={webinar.presenter_name}
         presenterAvatarUrl={webinar.presenter_avatar_url}
+        posterUrl={webinar.capture_image_url}
         brandName={brandName}
         logoUrl={webinar.logo_url}
         webinarId={webinar.id}
@@ -409,6 +433,7 @@ export function RegisterGate({ webinar, videoUrl, messages, offers, sales, draft
         title={webinar.title}
         presenterName={webinar.presenter_name}
         presenterAvatarUrl={webinar.presenter_avatar_url}
+        posterUrl={webinar.capture_image_url}
         language={webinar.language}
         brandName={brandName}
         logoUrl={webinar.logo_url}
@@ -458,10 +483,14 @@ export function RegisterGate({ webinar, videoUrl, messages, offers, sales, draft
           title={webinar.title}
           presenterName={webinar.presenter_name}
           presenterAvatarUrl={webinar.presenter_avatar_url}
+          posterUrl={webinar.capture_image_url}
           brandName={brandName}
           logoUrl={webinar.logo_url}
           webinarId={webinar.id}
           registrationToken={token}
+          calendarIcsHref={token ? `/agenda/${encodeURIComponent(token)}` : null}
+          whatsappGroupUrl={whatsappGroupUrl}
+          justRegistered={justRegistered}
           resumeProgressEnabled={webinar.resume_progress_enabled}
           viewerName={person?.name ?? null}
           supportWhatsapp={supportWhatsapp}
@@ -497,6 +526,15 @@ export function RegisterGate({ webinar, videoUrl, messages, offers, sales, draft
         presenterName={webinar.presenter_name}
         presenterAvatarUrl={webinar.presenter_avatar_url}
         language={webinar.language}
+        actions={
+          <CountdownActions
+            title={title}
+            startIso={startIso}
+            durationSeconds={webinar.duration_seconds}
+            whatsappGroupUrl={whatsappGroupUrl}
+            language={webinar.language}
+          />
+        }
       />
     );
   }

@@ -14,6 +14,7 @@ import {
 import { displayTitle } from "@/components/Brand";
 import { startVisiblePolling } from "@/lib/visible-polling";
 import { ADMIN_TIMEZONE } from "@/lib/brand";
+import { metricsWindowStart, windowCovers, type MetricsPeriod } from "@/lib/metrics-window";
 
 const card =
   "rounded-2xl border border-slate-800/80 bg-slate-900/50 p-6 shadow-lg shadow-black/20 ring-1 ring-white/[0.02]";
@@ -152,7 +153,7 @@ function median(values: number[]): number | null {
 
 type DetailTab = "resumo" | "audiencia";
 
-type Period = "7" | "30" | "90" | "all";
+type Period = MetricsPeriod;
 const PERIODS: { key: Period; label: string }[] = [
   { key: "7", label: "7 dias" },
   { key: "30", label: "30 dias" },
@@ -252,8 +253,20 @@ function statsOf(lives: LiveRow[], label: string, weekday: WeekdayFilter): Group
   };
 }
 
-export function MetricsReport({ lives: initialLives }: { lives: LiveRow[] }) {
+export function MetricsReport({
+  lives: initialLives,
+  loadedSince: initialLoadedSince,
+}: {
+  lives: LiveRow[];
+  /** Início (ms) dos dados que vieram do servidor; 0 = histórico inteiro. */
+  loadedSince: number;
+}) {
   const [lives, setLives] = useState<LiveRow[]>(initialLives);
+  // Até onde no passado os dados já foram carregados. Ref: o poll da lista
+  // precisa sempre do valor atual sem se reinscrever.
+  const loadedSinceRef = useRef(initialLoadedSince);
+  const [loadedAll, setLoadedAll] = useState(initialLoadedSince === 0);
+  const [loadingRange, setLoadingRange] = useState(false);
   const [period, setPeriod] = useState<Period>("30");
   const [webinarFilter, setWebinarFilter] = useState<string>("all");
   const [weekday, setWeekday] = useState<WeekdayFilter>("all");
@@ -290,14 +303,41 @@ export function MetricsReport({ lives: initialLives }: { lives: LiveRow[] }) {
   useEffect(() => {
     let cancelled = false;
     const stop = startVisiblePolling(async () => {
-      const next = await getAllLives();
-      if (!cancelled) setLives((current) => (sameLives(current, next) ? current : next));
+      const since = loadedSinceRef.current;
+      const next = await getAllLives(since ? new Date(since).toISOString() : null);
+      // Se o período carregado mudou enquanto esta busca rodava (ex.: clicou em
+      // "Tudo"), a resposta é de uma janela velha e não pode sobrescrever.
+      if (cancelled || loadedSinceRef.current !== since) return;
+      setLives((current) => (sameLives(current, next) ? current : next));
     }, POLL_MS);
     return () => {
       cancelled = true;
       stop();
     };
   }, []);
+
+  // Período maior que o já carregado (90 dias, "Tudo", data antiga no
+  // intervalo): busca o que falta. Períodos menores usam o que já está aqui.
+  useEffect(() => {
+    const required = metricsWindowStart(period, fromDate, Date.now());
+    if (windowCovers(loadedSinceRef.current, required)) return;
+    let cancelled = false;
+    setLoadingRange(true);
+    getAllLives(required ? new Date(required).toISOString() : null)
+      .then((next) => {
+        if (cancelled) return;
+        loadedSinceRef.current = required;
+        setLoadedAll(required === 0);
+        setLives(next);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingRange(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [period, fromDate]);
 
   const filtered = useMemo(
     () => filterLives(lives, period, webinarFilter, weekday, fromDate, toDate),
@@ -344,6 +384,23 @@ export function MetricsReport({ lives: initialLives }: { lives: LiveRow[] }) {
       stop();
     };
   }, [retentionRequest, retentionRequestKey, hasLiveInFiltered]);
+
+  // Só parte do histórico carregado e nada nele: pode haver lives mais antigas.
+  if (lives.length === 0 && !loadedAll) {
+    return (
+      <div className={`${card} text-center`}>
+        <p className="text-slate-300 font-medium">Nenhuma live nos últimos 30 dias.</p>
+        <button
+          type="button"
+          disabled={loadingRange}
+          onClick={() => setPeriod("all")}
+          className="mt-3 rounded-lg px-3 py-1.5 text-sm font-medium text-[#e3cfa0] ring-1 ring-[#cbad78]/40 hover:bg-[#cbad78]/10 disabled:opacity-50"
+        >
+          {loadingRange ? "Carregando…" : "Ver todo o histórico"}
+        </button>
+      </div>
+    );
+  }
 
   if (lives.length === 0) {
     return (
@@ -418,6 +475,11 @@ export function MetricsReport({ lives: initialLives }: { lives: LiveRow[] }) {
             {p.label}
           </button>
         ))}
+        {loadingRange && (
+          <span role="status" className="text-xs text-slate-500">
+            Carregando período…
+          </span>
+        )}
 
         {/* Dia da semana: segunda x quinta (só aparecem os dias que existem) */}
         {weekdaysPresent.length > 1 && (
@@ -452,7 +514,9 @@ export function MetricsReport({ lives: initialLives }: { lives: LiveRow[] }) {
             id="metrics-from-date"
             type="date"
             value={fromDate}
-            min={firstLiveDate}
+            /* Com só parte do histórico carregada, datas anteriores continuam
+               escolhíveis: a escolha dispara a busca do período. */
+            min={loadedAll ? firstLiveDate : undefined}
             max={toDate || lastLiveDate}
             onChange={(e) => {
               const nextFromDate = e.target.value;
@@ -472,7 +536,7 @@ export function MetricsReport({ lives: initialLives }: { lives: LiveRow[] }) {
             id="metrics-to-date"
             type="date"
             value={toDate}
-            min={fromDate || firstLiveDate}
+            min={fromDate || (loadedAll ? firstLiveDate : undefined)}
             max={lastLiveDate}
             onChange={(e) => {
               const nextToDate = e.target.value;

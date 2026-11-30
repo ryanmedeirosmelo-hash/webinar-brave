@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { publicLocaleFor } from "@/lib/public-locale";
-import type { Offer } from "@/types/db";
+import type { RoomOffer } from "@/types/db";
 import { TimedOffer } from "./TimedOffer";
 
 const OFFER_WINDOW_MS = 5 * 60 * 1000;
@@ -24,7 +24,7 @@ export function ThankYouOffer({
   language,
 }: {
   slug: string;
-  offers: Offer[];
+  offers: RoomOffer[];
   webinarId: string;
   registrationToken: string | null;
   sessionStartIso: string | null;

@@ -10,6 +10,7 @@ import {
 import { input, label, card, saveBtn } from "../_steps";
 import type { ChatMessage } from "@/types/db";
 import { ChatImportForm } from "./ChatImportForm";
+import { ConfirmAction } from "@/components/ConfirmAction";
 
 export const dynamic = "force-dynamic";
 
@@ -98,10 +99,20 @@ export default async function StepChat({
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-semibold text-white">Prévia do chat ({messages.length})</h2>
           {messages.length > 0 && (
-            <form action={clearChat}>
-              <input type="hidden" name="webinar_id" value={id} />
-              <button className="text-sm text-red-400 hover:text-red-300">Excluir todo o chat</button>
-            </form>
+            <ConfirmAction
+              action={clearChat}
+              fields={{ webinar_id: id }}
+              triggerClassName="text-sm text-red-400 hover:text-red-300"
+              trigger="Excluir todo o chat"
+              title="Excluir todo o chat?"
+              description={
+                <p>
+                  As {messages.length} mensagens deste webinar serão apagadas. Para recuperar, será preciso
+                  importar a planilha de novo.
+                </p>
+              }
+              confirmLabel="Excluir mensagens"
+            />
           )}
         </div>
         <ul className="space-y-1.5 max-h-[460px] overflow-y-auto">

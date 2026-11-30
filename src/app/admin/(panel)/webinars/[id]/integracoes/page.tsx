@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SubmitButton } from "@/components/SubmitButton";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { saveIntegrations } from "@/app/admin/actions";
 import { input, card, saveBtn } from "../_steps";
@@ -19,25 +20,36 @@ const INTEGRATIONS: { key: string; name: string; mono: string; tint: string; pla
     placeholder: "Ex.: (11) 99999-9999",
     hint: "Exibe o botão de suporte no fim da aula. Números do Brasil recebem o DDI +55 automaticamente.",
   },
+  {
+    key: "whatsapp_group",
+    name: "Grupo de WhatsApp",
+    mono: "GR",
+    tint: "text-emerald-300 bg-emerald-400/10",
+    placeholder: "https://chat.whatsapp.com/…",
+    hint: "Botão “Entrar no grupo” na contagem regressiva. Quem entra no grupo recebe os avisos e comparece mais.",
+  },
   { key: "keap", name: "Keap", mono: "Kp", tint: "text-orange-300 bg-orange-400/10", placeholder: "Token" },
   { key: "sellflux", name: "SellFlux", mono: "SF", tint: "text-slate-300 bg-slate-400/10", placeholder: "Webhook / token" },
   { key: "kommo", name: "Kommo", mono: "Km", tint: "text-violet-300 bg-violet-400/10", placeholder: "Token" },
   { key: "manychat", name: "ManyChat", mono: "MC", tint: "text-blue-300 bg-blue-400/10", placeholder: "Token" },
   { key: "webhook", name: "WebHook", mono: "WH", tint: "text-[#e3cfa0] bg-[#cbad78]/10", placeholder: "https://…/webhook" },
-  { key: "gtm", name: "Google Tag Manager", mono: "GT", tint: "text-amber-300 bg-amber-400/10", placeholder: "GTM-XXXX" },
+  { key: "gtm", name: "Google Tag Manager", mono: "GT", tint: "text-amber-300 bg-amber-400/10", placeholder: "GTM-XXXX", hint: "Carrega o container nas páginas do lead e envia o evento “lead” ao dataLayer no cadastro." },
   { key: "custom_script", name: "Script personalizado", mono: "{}", tint: "text-slate-300 bg-slate-400/10", placeholder: "<script>…</script>" },
-  { key: "facebook_pixel", name: "Facebook Pixel", mono: "f", tint: "text-blue-300 bg-blue-400/10", placeholder: "Pixel ID" },
-  { key: "tiktok_pixel", name: "Tiktok Pixel", mono: "TT", tint: "text-rose-300 bg-rose-400/10", placeholder: "Pixel ID" },
+  { key: "facebook_pixel", name: "Facebook Pixel", mono: "f", tint: "text-blue-300 bg-blue-400/10", placeholder: "Pixel ID", hint: "Carrega o pixel nas páginas do lead e dispara “Lead” no cadastro. Não coloque o mesmo pixel também dentro do GTM." },
+  { key: "tiktok_pixel", name: "Tiktok Pixel", mono: "TT", tint: "text-rose-300 bg-rose-400/10", placeholder: "Pixel ID", hint: "Carrega o pixel nas páginas do lead e dispara “CompleteRegistration” no cadastro." },
 ];
 
 type Cfg = { enabled?: boolean; value?: string };
 
 export default async function StepIntegracoes({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ salvo?: string }>;
 }) {
   const { id } = await params;
+  const saved = (await searchParams).salvo === "1";
   const { data: w } = await supabaseAdmin()
     .from("webinars")
     .select("integrations, slug, type")
@@ -78,7 +90,16 @@ export default async function StepIntegracoes({
   return (
     <form action={saveIntegrations} className={`${card} max-w-4xl`}>
       <input type="hidden" name="webinar_id" value={id} />
-      <input type="hidden" name="__redirect" value={`/admin/webinars/${id}/integracoes`} />
+      <input type="hidden" name="__redirect" value={`/admin/webinars/${id}/integracoes?salvo=1`} />
+
+      {saved && (
+        <p
+          role="status"
+          className="mb-5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300"
+        >
+          ✓ Integrações salvas.
+        </p>
+      )}
 
       <SectionTitle icon="grid" hint="Ligue e configure as integrações deste webinar.">
         Suas integrações
@@ -147,14 +168,15 @@ export default async function StepIntegracoes({
       )}
 
       <div className="mt-6 flex flex-wrap justify-end gap-3">
-        <button className={saveBtn}>Salvar rascunho</button>
-        <button
+        <SubmitButton className={saveBtn}>Salvar rascunho</SubmitButton>
+        <SubmitButton
           name="publish"
           value="1"
+          pendingLabel="Publicando…"
           className="inline-flex items-center rounded-lg bg-emerald-400 px-6 py-2.5 font-semibold text-emerald-950 shadow-md shadow-emerald-950/30 transition hover:bg-emerald-300 active:scale-[0.98]"
         >
           Publicar webinar
-        </button>
+        </SubmitButton>
       </div>
     </form>
   );

@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useActionState, useMemo, useState, useSyncExternalStore } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { createRegistration, type RegistrationState } from "@/app/actions/registrations";
 import { jitSlots, recurrenceSlots, zonedParts, type JitSlot } from "@/lib/time";
 import { COUNTRIES } from "@/lib/countries";
 import type { FormField, WebinarType } from "@/types/db";
+import { trackLead, type LeadTargets } from "./LeadTracking";
 
 type Props = {
   webinarId: string;
@@ -20,6 +21,10 @@ type Props = {
   recurrenceDays: number[];
   /** Campos ligados/rotulados na etapa Login do painel. */
   formFields: FormField[];
+  /** País do visitante (ISO, minúsculas) detectado no servidor. */
+  detectedCountry?: string | null;
+  /** Pixels/GTM ligados neste webinar — recebem o evento de Lead aqui mesmo. */
+  leadTargets?: LeadTargets;
   buttonLabel: string;
   buttonColor: string;
   buttonTextColor: string;
@@ -50,8 +55,10 @@ const FIELD_DEFAULTS: Record<
 
 const capLabel = "mb-1.5 block text-[12px] font-bold text-[color:var(--cap-ink)] sm:mb-2 sm:text-[15px] lg:mb-1.5";
 /** Sem largura: quem usa decide (o seletor de DDI é estreito, o resto ocupa tudo). */
+/** 16px em todas as larguras: abaixo disso o iPhone dá zoom na página ao
+ *  tocar no campo — e o lead precisa dar pinça para voltar ao formulário. */
 const capFieldBase =
-  "rounded-[10px] border-[1.5px] border-[color:var(--cap-line)] bg-white px-4 py-3 text-[12px] text-[color:var(--cap-ink)] placeholder:text-[color:var(--cap-placeholder)] outline-none transition focus:border-[color:var(--cap-ink)] sm:py-[15px] sm:text-[16px] lg:py-3.5";
+  "rounded-[10px] border-[1.5px] border-[color:var(--cap-line)] bg-white px-4 py-2.5 text-[16px] text-[color:var(--cap-ink)] placeholder:text-[color:var(--cap-placeholder)] outline-none transition focus:border-[color:var(--cap-ink)] sm:py-[15px] lg:py-3.5";
 const capInput = `w-full ${capFieldBase}`;
 
 /** Formata o horário para a convenção visual de cada idioma. */
@@ -182,7 +189,16 @@ function networkError(locale: Locale) {
  * — então, sem devolver os valores, qualquer falha obrigava a redigitar nome e
  * e-mail no celular. É aí que a pessoa desiste.
  */
-type FormState = { error?: string; values?: { name: string; email: string } } | undefined;
+type FormState =
+  | { error?: string; values?: { name: string; email: string }; redirecting?: boolean }
+  | undefined;
+
+/** Tempo máximo esperando o pixel antes de abrir a sala (rede lenta). */
+const LEAD_WAIT_MS = 1500;
+/** Folga para o envio do evento sair antes de a página ser trocada. */
+const LEAD_FLUSH_MS = 300;
+
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 /**
  * A action só devolve `{ error }` quando a requisição CHEGA ao servidor. Se a
@@ -191,12 +207,13 @@ type FormState = { error?: string; values?: { name: string; email: string } } | 
  * que a pessoa digitou. Aqui a falha vira mensagem no próprio formulário: os
  * campos não são controlados, então o que ela preencheu continua na tela.
  *
- * `unstable_rethrow` deixa passar os erros do próprio Next — o `redirect` do
- * caminho feliz é um deles.
+ * `unstable_rethrow` deixa passar os erros do próprio Next (navegação e
+ * afins) em vez de tratá-los como falha de rede.
  */
 async function submitRegistration(
   previous: FormState,
-  formData: FormData
+  formData: FormData,
+  leadTargets?: LeadTargets
 ): Promise<FormState> {
   // O telefone é controlado por estado e sobrevive sozinho; nome e e-mail não.
   const values = {
@@ -205,6 +222,17 @@ async function submitRegistration(
   };
   try {
     const result: RegistrationState = await createRegistration(previous, formData);
+    if (result?.redirectTo) {
+      // O Lead sai DAQUI, antes de abrir a sala: a URL da sala carrega o token
+      // pessoal do inscrito e nenhum pixel deve vê-la. A navegação é completa
+      // (não client-side) para os pixels desta página não seguirem para lá.
+      if (result.leadEventId && leadTargets) {
+        await Promise.race([trackLead(result.leadEventId, leadTargets), wait(LEAD_WAIT_MS)]);
+        await wait(LEAD_FLUSH_MS);
+      }
+      window.location.assign(result.redirectTo);
+      return { values, redirecting: true };
+    }
     return result ? { ...result, values } : result;
   } catch (error) {
     unstable_rethrow(error);
@@ -238,15 +266,19 @@ export function SignupForm({
   recurrenceFreq,
   recurrenceDays,
   formFields,
+  detectedCountry,
+  leadTargets,
   buttonLabel,
   buttonColor,
   buttonTextColor,
 }: Props) {
   const locale = localeFor(language);
   const [state, formAction, pending] = useActionState<FormState, FormData>(
-    submitRegistration,
+    (previous, formData) => submitRegistration(previous, formData, leadTargets),
     undefined
   );
+  // Depois do cadastro o botão segue "Confirmando…" até a sala abrir.
+  const busy = pending || Boolean(state?.redirecting);
 
   // Os horários dependem de "agora", então só existem no cliente: no servidor o
   // relógio vale 0 e a caixa mostra "Carregando horários…". Sem isso o HTML do
@@ -300,28 +332,18 @@ export function SignupForm({
   const date = pickedDate || today;
   const [time, setTime] = useState(availableTimes[0] ?? "20:00");
 
-  const [countryId, setCountryId] = useState(locale === "es" ? "mx" : "br");
+  // DDI inicial: o país detectado no servidor (formulário em espanhol), com
+  // México/Brasil como padrão quando não há detecção.
+  const [countryId, setCountryId] = useState(() =>
+    locale === "es" && detectedCountry && COUNTRIES.some((country) => country.id === detectedCountry)
+      ? detectedCountry
+      : locale === "es"
+        ? "mx"
+        : "br"
+  );
   const [phone, setPhone] = useState("");
   const countryCode = COUNTRIES.find((country) => country.id === countryId)?.code ?? "+55";
 
-  useEffect(() => {
-    if (locale !== "es") return;
-
-    const controller = new AbortController();
-    fetch("https://ipapi.co/json/", { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { country_code?: string } | null) => {
-        const detectedId = data?.country_code?.trim().toLowerCase();
-        if (detectedId && COUNTRIES.some((country) => country.id === detectedId)) {
-          setCountryId(detectedId);
-        }
-      })
-      .catch(() => {
-        /* México continua selecionado quando a detecção falha. */
-      });
-
-    return () => controller.abort();
-  }, [locale]);
   // Celular brasileiro tem 11 dígitos com DDD. Só avisa depois que a pessoa
   // começou a digitar — não recebe o lead com um erro antes da primeira tecla.
   const phoneIncomplete =
@@ -403,7 +425,7 @@ export function SignupForm({
                 aria-label={locale === "es" ? "Elige tu fecha" : "Escolha sua data"}
                 value={slot?.startMs ?? ""}
                 onChange={(e) => setSelectedStart(Number(e.target.value))}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                className="absolute inset-0 h-full w-full cursor-pointer text-[16px] opacity-0"
               >
                 {slots.map((s) => (
                   <option key={s.startMs} value={s.startMs}>
@@ -519,7 +541,7 @@ export function SignupForm({
                 setCountryId(nextCountryId);
                 setPhone((p) => maskPhone(p, nextCountryCode));
               }}
-              className={`${capFieldBase} w-[108px] shrink-0 px-3 text-[12px] sm:text-[15px]`}
+              className={`${capFieldBase} w-[108px] shrink-0 px-3`}
             >
               {COUNTRIES.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -559,11 +581,11 @@ export function SignupForm({
 
       <button
         type="submit"
-        disabled={pending || (useSlots && mounted && slots.length === 0)}
+        disabled={busy || (useSlots && mounted && slots.length === 0)}
         style={{ background: buttonColor, color: buttonTextColor }}
         className="w-full rounded-[10px] px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-[0.02em] shadow-sm transition hover:brightness-[0.94] disabled:cursor-not-allowed disabled:opacity-60 sm:py-[17px] sm:text-[17px] lg:py-4"
       >
-        {pending ? "Confirmando…" : buttonLabel}
+        {busy ? "Confirmando…" : buttonLabel}
       </button>
     </form>
   );

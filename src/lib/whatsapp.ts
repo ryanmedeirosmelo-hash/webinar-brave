@@ -31,3 +31,27 @@ export function supportWhatsAppHref(number: string | null | undefined, language?
     : "Olá! Acabei de assistir a aula ao vivo e preciso de ajuda.";
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
+
+/** Hosts que servem convite de grupo/comunidade do WhatsApp. */
+const WHATSAPP_GROUP_HOSTS = new Set(["chat.whatsapp.com", "whatsapp.com", "www.whatsapp.com", "wa.me"]);
+
+/**
+ * Convite do grupo de WhatsApp da turma (etapa Integrações). Aparece na
+ * contagem regressiva: quem entra no grupo recebe os avisos e volta para a aula.
+ * Só aceita links https do próprio WhatsApp — o botão nunca leva para outro site.
+ */
+export function whatsappGroupUrl(integrations: Record<string, unknown> | null | undefined) {
+  const raw = integrations?.whatsapp_group;
+  if (!raw || typeof raw !== "object") return null;
+  const config = raw as IntegrationConfig;
+  if (config.enabled !== true || typeof config.value !== "string") return null;
+
+  try {
+    const url = new URL(config.value.trim());
+    return url.protocol === "https:" && WHATSAPP_GROUP_HOSTS.has(url.hostname.toLowerCase())
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
