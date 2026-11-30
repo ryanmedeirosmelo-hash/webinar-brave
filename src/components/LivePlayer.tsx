@@ -144,8 +144,12 @@ const CONNECTING_MAX_MS = 8000;
 /** Antecedência com que a imagem da oferta é baixada antes do pitch. */
 const OFFER_IMAGE_PRELOAD_SECONDS = 30;
 
-/** Antecedência com que a sala prepara o vídeo durante a contagem. */
+/** Antecedência com que a sala carrega o hls.js durante a contagem. */
 const PRELOAD_BEFORE_SECONDS = 60;
+
+/** Antecedência da pré-conexão ao servidor do vídeo. Curta de propósito: o
+ *  navegador fecha conexão ociosa em ~10s, então abrir cedo seria desperdício. */
+const PRECONNECT_BEFORE_SECONDS = 6;
 
 function isHlsUrl(url: string) {
   return /\.m3u8(\?|$)/i.test(url);
@@ -807,25 +811,25 @@ export function LivePlayer({
     };
   }, [durationSeconds, phase, previewMode]);
 
-  // Último minuto da contagem: abre a conexão com o servidor do vídeo e já
-  // carrega o hls.js, para a aula começar sem a espera de rede no 0:00.
+  // Último minuto da contagem: já carrega o hls.js; nos segundos finais abre a
+  // conexão com o servidor do vídeo — a aula começa sem a espera de rede no 0:00.
   const preloadWindow =
     phase === "before" && scheduledElapsed >= -PRELOAD_BEFORE_SECONDS && Boolean(videoUrl);
+  const preconnectWindow = preloadWindow && scheduledElapsed >= -PRECONNECT_BEFORE_SECONDS;
   useEffect(() => {
-    if (!preloadWindow) return;
+    if (preloadWindow && isHlsUrl(videoUrl) && !isSafariBrowser()) import("hls.js").catch(() => {});
+  }, [preloadWindow, videoUrl]);
+  useEffect(() => {
+    if (!preconnectWindow) return;
     const origin = videoOrigin(videoUrl);
-    let link: HTMLLinkElement | null = null;
+    // O link fica no documento: a conexão é usada logo em seguida pelo vídeo.
     if (origin && !document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
-      link = document.createElement("link");
+      const link = document.createElement("link");
       link.rel = "preconnect";
       link.href = origin;
       document.head.appendChild(link);
     }
-    if (isHlsUrl(videoUrl) && !isSafariBrowser()) import("hls.js").catch(() => {});
-    return () => {
-      link?.remove();
-    };
-  }, [preloadWindow, videoUrl]);
+  }, [preconnectWindow, videoUrl]);
 
   // Teto do aviso de conexão a partir da entrada na fase ao vivo.
   useEffect(() => {

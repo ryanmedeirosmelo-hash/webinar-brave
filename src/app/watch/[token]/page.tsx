@@ -8,10 +8,7 @@ import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import { getRoomContent } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
-import { trackingConfigFor } from "@/lib/tracking";
-import { leadEventId } from "@/lib/lead-event";
-import { leadTargets, WebinarTracking } from "@/components/WebinarTracking";
-import { LeadEvent } from "@/components/LeadTracking";
+import { RemoveQueryParam } from "@/components/LeadTracking";
 import type { Webinar, Registration } from "@/types/db";
 
 type PageProps = {
@@ -67,14 +64,12 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
       .maybeSingle<{ last_position_seconds: number | null }>(),
   ]);
   if (!webinar) notFound();
-  const tracking = trackingConfigFor(webinar);
 
   return (
     <main className="min-h-full">
-      {!previewMode && <WebinarTracking config={tracking} scope={webinar.id} />}
-      {justRegistered && (
-        <LeadEvent eventId={leadEventId(token)} targets={leadTargets(tracking)} param="inscrito" />
-      )}
+      {/* Sem pixels/GTM aqui: a URL carrega o token pessoal do inscrito e iria
+          inteira para Meta/Google/TikTok. O Lead já saiu da página de captura. */}
+      {justRegistered && <RemoveQueryParam param="inscrito" />}
       <LivePlayer
         title={webinar.title}
         presenterName={webinar.presenter_name}

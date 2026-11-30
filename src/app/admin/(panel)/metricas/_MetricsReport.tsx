@@ -305,7 +305,10 @@ export function MetricsReport({
     const stop = startVisiblePolling(async () => {
       const since = loadedSinceRef.current;
       const next = await getAllLives(since ? new Date(since).toISOString() : null);
-      if (!cancelled) setLives((current) => (sameLives(current, next) ? current : next));
+      // Se o período carregado mudou enquanto esta busca rodava (ex.: clicou em
+      // "Tudo"), a resposta é de uma janela velha e não pode sobrescrever.
+      if (cancelled || loadedSinceRef.current !== since) return;
+      setLives((current) => (sameLives(current, next) ? current : next));
     }, POLL_MS);
     return () => {
       cancelled = true;

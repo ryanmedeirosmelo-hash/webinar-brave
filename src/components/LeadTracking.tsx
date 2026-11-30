@@ -19,25 +19,32 @@ const GIVE_UP_MS = 10_000;
  * depois da hidratação; o evento pode ser pedido antes disso, logo na chegada
  * à página após o cadastro.
  */
-function whenReady(ready: () => boolean, run: () => void) {
+function whenReady(ready: () => boolean, run: () => void): Promise<void> {
   const startedAt = Date.now();
-  const attempt = () => {
-    if (ready()) return run();
-    if (Date.now() - startedAt < GIVE_UP_MS) window.setTimeout(attempt, RETRY_MS);
-  };
-  attempt();
+  return new Promise((resolve) => {
+    const attempt = () => {
+      if (ready()) {
+        run();
+        return resolve();
+      }
+      if (Date.now() - startedAt < GIVE_UP_MS) window.setTimeout(attempt, RETRY_MS);
+      else resolve();
+    };
+    attempt();
+  });
 }
 
 /**
  * Dispara o evento de cadastro concluído em todos os destinos ligados.
  * Idempotente por `eventId`: recarregar a página não conta o lead de novo.
+ * A promessa resolve quando cada destino recebeu o evento (ou desistiu).
  */
-export function trackLead(eventId: string, targets: LeadTargets) {
-  if (!targets.facebook && !targets.tiktok && !targets.gtm) return;
+export function trackLead(eventId: string, targets: LeadTargets): Promise<void> {
+  if (!targets.facebook && !targets.tiktok && !targets.gtm) return Promise.resolve();
 
   const storageKey = `aw_lead_sent:${eventId}`;
   try {
-    if (localStorage.getItem(storageKey)) return;
+    if (localStorage.getItem(storageKey)) return Promise.resolve();
     localStorage.setItem(storageKey, "1");
   } catch {
     // Sem storage seguimos sem a trava local; a plataforma ainda deduplica
@@ -45,6 +52,7 @@ export function trackLead(eventId: string, targets: LeadTargets) {
   }
 
   const w = window as TrackingWindow;
+  const sent: Promise<void>[] = [];
 
   if (targets.gtm) {
     // A fila do GTM aceita eventos antes de o container terminar de carregar.
@@ -52,41 +60,31 @@ export function trackLead(eventId: string, targets: LeadTargets) {
     w.dataLayer.push({ event: "lead", event_id: eventId });
   }
   if (targets.facebook) {
-    whenReady(
+    sent.push(whenReady(
       () => typeof w.fbq === "function",
       () => w.fbq?.("track", "Lead", {}, { eventID: eventId })
-    );
+    ));
   }
   if (targets.tiktok) {
-    whenReady(
+    sent.push(whenReady(
       () => typeof w.ttq?.track === "function",
       () => w.ttq?.track("CompleteRegistration", {}, { event_id: eventId })
-    );
+    ));
   }
+  return Promise.all(sent).then(() => undefined);
 }
 
 /**
- * Colocado na página de destino do cadastro: dispara o Lead uma vez e limpa o
- * marcador da URL, para o link copiado ou recarregado não contar de novo.
+ * Tira um marcador da URL depois de lido (ex.: `inscrito=1`), para o link
+ * recarregado ou copiado não mostrar a confirmação de novo.
  */
-export function LeadEvent({
-  eventId,
-  targets,
-  param,
-}: {
-  eventId: string;
-  targets: LeadTargets;
-  /** Parâmetro da URL que marca a chegada logo após o cadastro. */
-  param: string;
-}) {
+export function RemoveQueryParam({ param }: { param: string }) {
   useEffect(() => {
-    trackLead(eventId, targets);
     const url = new URL(window.location.href);
-    if (url.searchParams.has(param)) {
-      url.searchParams.delete(param);
-      window.history.replaceState(window.history.state, "", url);
-    }
-  }, [eventId, targets, param]);
+    if (!url.searchParams.has(param)) return;
+    url.searchParams.delete(param);
+    window.history.replaceState(window.history.state, "", url);
+  }, [param]);
 
   return null;
 }

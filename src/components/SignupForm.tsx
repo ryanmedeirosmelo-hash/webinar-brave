@@ -6,6 +6,7 @@ import { createRegistration, type RegistrationState } from "@/app/actions/regist
 import { jitSlots, recurrenceSlots, zonedParts, type JitSlot } from "@/lib/time";
 import { COUNTRIES } from "@/lib/countries";
 import type { FormField, WebinarType } from "@/types/db";
+import { trackLead, type LeadTargets } from "./LeadTracking";
 
 type Props = {
   webinarId: string;
@@ -22,6 +23,8 @@ type Props = {
   formFields: FormField[];
   /** País do visitante (ISO, minúsculas) detectado no servidor. */
   detectedCountry?: string | null;
+  /** Pixels/GTM ligados neste webinar — recebem o evento de Lead aqui mesmo. */
+  leadTargets?: LeadTargets;
   buttonLabel: string;
   buttonColor: string;
   buttonTextColor: string;
@@ -186,7 +189,16 @@ function networkError(locale: Locale) {
  * — então, sem devolver os valores, qualquer falha obrigava a redigitar nome e
  * e-mail no celular. É aí que a pessoa desiste.
  */
-type FormState = { error?: string; values?: { name: string; email: string } } | undefined;
+type FormState =
+  | { error?: string; values?: { name: string; email: string }; redirecting?: boolean }
+  | undefined;
+
+/** Tempo máximo esperando o pixel antes de abrir a sala (rede lenta). */
+const LEAD_WAIT_MS = 1500;
+/** Folga para o envio do evento sair antes de a página ser trocada. */
+const LEAD_FLUSH_MS = 300;
+
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 /**
  * A action só devolve `{ error }` quando a requisição CHEGA ao servidor. Se a
@@ -195,12 +207,13 @@ type FormState = { error?: string; values?: { name: string; email: string } } | 
  * que a pessoa digitou. Aqui a falha vira mensagem no próprio formulário: os
  * campos não são controlados, então o que ela preencheu continua na tela.
  *
- * `unstable_rethrow` deixa passar os erros do próprio Next — o `redirect` do
- * caminho feliz é um deles.
+ * `unstable_rethrow` deixa passar os erros do próprio Next (navegação e
+ * afins) em vez de tratá-los como falha de rede.
  */
 async function submitRegistration(
   previous: FormState,
-  formData: FormData
+  formData: FormData,
+  leadTargets?: LeadTargets
 ): Promise<FormState> {
   // O telefone é controlado por estado e sobrevive sozinho; nome e e-mail não.
   const values = {
@@ -209,6 +222,17 @@ async function submitRegistration(
   };
   try {
     const result: RegistrationState = await createRegistration(previous, formData);
+    if (result?.redirectTo) {
+      // O Lead sai DAQUI, antes de abrir a sala: a URL da sala carrega o token
+      // pessoal do inscrito e nenhum pixel deve vê-la. A navegação é completa
+      // (não client-side) para os pixels desta página não seguirem para lá.
+      if (result.leadEventId && leadTargets) {
+        await Promise.race([trackLead(result.leadEventId, leadTargets), wait(LEAD_WAIT_MS)]);
+        await wait(LEAD_FLUSH_MS);
+      }
+      window.location.assign(result.redirectTo);
+      return { values, redirecting: true };
+    }
     return result ? { ...result, values } : result;
   } catch (error) {
     unstable_rethrow(error);
@@ -243,15 +267,18 @@ export function SignupForm({
   recurrenceDays,
   formFields,
   detectedCountry,
+  leadTargets,
   buttonLabel,
   buttonColor,
   buttonTextColor,
 }: Props) {
   const locale = localeFor(language);
   const [state, formAction, pending] = useActionState<FormState, FormData>(
-    submitRegistration,
+    (previous, formData) => submitRegistration(previous, formData, leadTargets),
     undefined
   );
+  // Depois do cadastro o botão segue "Confirmando…" até a sala abrir.
+  const busy = pending || Boolean(state?.redirecting);
 
   // Os horários dependem de "agora", então só existem no cliente: no servidor o
   // relógio vale 0 e a caixa mostra "Carregando horários…". Sem isso o HTML do
@@ -554,11 +581,11 @@ export function SignupForm({
 
       <button
         type="submit"
-        disabled={pending || (useSlots && mounted && slots.length === 0)}
+        disabled={busy || (useSlots && mounted && slots.length === 0)}
         style={{ background: buttonColor, color: buttonTextColor }}
         className="w-full rounded-[10px] px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-[0.02em] shadow-sm transition hover:brightness-[0.94] disabled:cursor-not-allowed disabled:opacity-60 sm:py-[17px] sm:text-[17px] lg:py-4"
       >
-        {pending ? "Confirmando…" : buttonLabel}
+        {busy ? "Confirmando…" : buttonLabel}
       </button>
     </form>
   );

@@ -80,8 +80,9 @@ export function HwLogo({
           height={h}
           className="h-auto w-auto object-contain"
           style={{ maxHeight: h }}
-          // Logo enviado pelo painel (/img/…) é reduzido e convertido pelo Next.
-          unoptimized={!logoUrl.startsWith("/")}
+          // Sem otimizador: com largura fixa (h*2) ele reduziria logos largos
+          // (wordmarks 4:1) para menos que a altura do topo.
+          unoptimized
           priority
         />
       ) : (

@@ -77,7 +77,10 @@ export default async function ThankYouPage({
       presenterName={presenterName}
       language={language}
     >
-      <WebinarTracking config={trackingConfigFor(webinar)} scope={webinar.id} />
+      {/* Com `?acesso=<token>` a URL identifica o inscrito: sem rastreadores. */}
+      {!requestedToken && (
+        <WebinarTracking config={trackingConfigFor(webinar)} scope={webinar.id} />
+      )}
       <main className="relative isolate min-h-[calc(100dvh-3.5rem)] overflow-hidden px-4 py-12 sm:px-6 sm:py-20">
         <div
           aria-hidden

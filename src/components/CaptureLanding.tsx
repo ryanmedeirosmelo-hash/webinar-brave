@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { getImageProps } from "next/image";
 import { SignupForm } from "@/components/SignupForm";
+import { leadTargets } from "@/components/WebinarTracking";
+import { trackingConfigFor } from "@/lib/tracking";
 import { displayTitle } from "@/components/Brand";
 import { paragraphs, richText } from "@/lib/rich-text";
 import type { Webinar } from "@/types/db";
@@ -87,6 +89,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
                   recurrenceDays={webinar.recurrence_days}
                   formFields={webinar.form_fields}
                   detectedCountry={country}
+                  leadTargets={leadTargets(trackingConfigFor(webinar))}
                   buttonLabel={
                     webinar.capture_button_label ||
                     (isSpanish ? "Ver transmisión" : "Confirme sua presença")

@@ -2,7 +2,6 @@
 
 import { attributeAB } from "@/lib/ab-attribution";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { leadEventId } from "@/lib/lead-event";
 import { randomUUID } from "crypto";
 import { buildLeadWebhookDelivery, type LeadSource } from "@/lib/lead-webhook";
@@ -17,7 +16,15 @@ import {
 } from "@/lib/time";
 import type { FormField } from "@/types/db";
 
-export type RegistrationState = { error?: string } | undefined;
+/**
+ * Resultado do cadastro do formulário de captura. Em vez de redirecionar no
+ * servidor, devolvemos o destino: o navegador dispara o evento de Lead AINDA na
+ * página de captura e só então abre a sala, numa navegação completa. Assim os
+ * pixels nunca rodam numa URL que carrega o token pessoal do inscrito.
+ */
+export type RegistrationState =
+  | { error?: string; redirectTo?: string; leadEventId?: string }
+  | undefined;
 
 const SPANISH_ERRORS: Record<string, string> = {
   "Informe seu nome.": "Escribe tu nombre.",
@@ -313,7 +320,7 @@ export async function createRegistration(
 
   if (existing?.access_token) {
     await attributeAB(webinar.id, { registrationToken: existing.access_token });
-    redirect(`/watch/${existing.access_token}`);
+    return { redirectTo: `/watch/${existing.access_token}` };
   }
 
   const { data: reg, error: rErr } = await storeRegistration(
@@ -331,9 +338,12 @@ export async function createRegistration(
   // Antes da aula, a pessoa segue direto para a sala: ela mostra a contagem
   // regressiva até o horário marcado. A página final só aparece após o término.
   await attributeAB(webinar.id, { registrationToken: reg.access_token });
-  // `inscrito=1` marca a chegada logo após o cadastro: a sala dispara o evento
-  // de Lead e mostra a confirmação. Quem já estava inscrito não recebe o marcador.
-  redirect(`/watch/${reg.access_token}?inscrito=1`);
+  // `inscrito=1` faz a sala mostrar a confirmação. Só a inscrição nova leva o
+  // id do evento de Lead — quem já estava inscrito não conta de novo.
+  return {
+    redirectTo: `/watch/${reg.access_token}?inscrito=1`,
+    leadEventId: leadEventId(reg.access_token),
+  };
 }
 
 export type RegisterResult =

@@ -1652,7 +1652,7 @@ export async function getLiveDetail(
 
   // Só a live pedida — antes vinham todas as sessões do webinar e o filtro era
   // feito aqui, o que crescia a cada aula realizada.
-  const [sessionRows, { count: registeredCount }, { data: offerRows }, clickRows, buyRows] = await Promise.all([
+  const [sessionRows, { count: registeredCount, error: registeredError }, { data: offerRows }, clickRows, buyRows] = await Promise.all([
     fetchAll<Row>((from, to) =>
       supabase
         .from("watch_sessions")
@@ -1692,6 +1692,9 @@ export async function getLiveDetail(
         .range(from, to)
     ),
   ]);
+
+  // Erro não pode virar "0 inscritos" com cara de número real.
+  if (registeredError) throw new Error(`Falha ao ler métricas: ${registeredError.message}`);
 
   // Nome/e-mail só de quem de fato entrou nesta live.
   const attendeeRegIds = [

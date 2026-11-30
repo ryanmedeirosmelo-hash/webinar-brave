@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { SidebarNav } from "./_SidebarNav";
 
 /**
@@ -9,7 +10,11 @@ import { SidebarNav } from "./_SidebarNav";
  * Aqui o menu fica recolhido atrás de um botão.
  */
 export function MobileNav({ brand, footer }: { brand: ReactNode; footer: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const pathname = usePathname() ?? "";
+  // O menu fica aberto só na página em que foi aberto: navegar fecha sozinho.
+  // (Fechar no clique desmontava o formulário de "Sair" antes do envio.)
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/95 backdrop-blur md:hidden">
@@ -17,7 +22,7 @@ export function MobileNav({ brand, footer }: { brand: ReactNode; footer: ReactNo
         <div className="flex items-center gap-2">{brand}</div>
         <button
           type="button"
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => setOpenOn(open ? null : pathname)}
           aria-expanded={open}
           aria-controls="admin-mobile-menu"
           className="grid h-10 w-10 place-items-center rounded-lg border border-slate-800 text-slate-300"
@@ -29,8 +34,7 @@ export function MobileNav({ brand, footer }: { brand: ReactNode; footer: ReactNo
         </button>
       </div>
       {open && (
-        // Tocar num item fecha o menu (a navegação acontece junto).
-        <div id="admin-mobile-menu" className="space-y-4 px-4 pb-5" onClick={() => setOpen(false)}>
+        <div id="admin-mobile-menu" className="space-y-4 px-4 pb-5">
           <SidebarNav />
           {footer}
         </div>
