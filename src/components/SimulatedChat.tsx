@@ -4,8 +4,9 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { RoomChatMessage, RoomSale } from "@/types/db";
 import { HwAvatar, hwColorFor } from "./HwKit";
 import { publicLocaleFor } from "@/lib/public-locale";
+import { captureChatMessage } from "@/app/actions/chat";
 
-type MsgData = { author_name: string; message: string; own?: boolean };
+type MsgData = { author_name: string; message: string; own?: boolean; previous?: boolean };
 
 /** Mensagens mantidas na tela. Depois de 1h de aula o chat passa de mil
  *  itens; renderizar todos pesa no celular e ninguém rola até o começo. */
@@ -116,6 +117,7 @@ const ChatRow = memo(function ChatRow({ item, salesTitle, presenterName, present
             }}
           >
             {item.data.author_name}
+            {item.data.previous && <span className="ml-2 text-xs text-[var(--hw-muted)]">{locale === "es" ? "Sesión anterior" : "Sessão anterior"}</span>}
             {item.data.own && (
               <span className="ml-1.5 rounded bg-[var(--hw-red)] px-1.5 py-px text-[10px] font-bold uppercase text-white">
                 {locale === "es" ? "tú" : "você"}
@@ -137,6 +139,9 @@ export function SimulatedChat({
   salesTitle,
   elapsed,
   viewerName,
+  webinarId,
+  registrationToken,
+  sessionStart,
   presenterName,
   presenterAvatarUrl,
   viewers,
@@ -148,6 +153,9 @@ export function SimulatedChat({
   salesTitle?: string | null;
   elapsed: number;
   viewerName?: string | null;
+  webinarId?: string | null;
+  registrationToken?: string | null;
+  sessionStart?: string;
   /** Quem apresenta — recebe a foto no avatar (o resto do chat usa inicial). */
   presenterName?: string | null;
   presenterAvatarUrl?: string | null;
@@ -162,9 +170,13 @@ export function SimulatedChat({
   const boxRef = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
   const [draft, setDraft] = useState("");
-  const [mine, setMine] = useState<{ id: string; at: number; message: string }[]>([]);
-
-  const myName = displayName(viewerName?.trim() || (locale === "es" ? "Tú" : "Você"));
+  const [mine, setMine] = useState<{ id: string; at: number; message: string; name: string }[]>([]);
+  const [guestName, setGuestName] = useState("");
+  const [nameOpen, setNameOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
+  const sendingRef = useRef(false);
+  const nameKey = `aw_chat_name:${webinarId}:${sessionStart}`;
 
   const timeline = useMemo<Item[]>(() => {
     const items: Item[] = [
@@ -172,18 +184,18 @@ export function SimulatedChat({
         kind: "msg",
         id: m.id,
         at: m.at_seconds,
-        data: { author_name: displayName(m.author_name), message: m.message },
+        data: { author_name: m.from_previous_session ? (locale === "es" ? "Participante" : "Participante") : displayName(m.author_name), message: m.message, previous: m.from_previous_session },
       })),
       ...mine.map((m): Item => ({
         kind: "msg",
         id: m.id,
         at: m.at,
-        data: { author_name: myName, message: m.message, own: true },
+        data: { author_name: displayName(m.name), message: m.message, own: true },
       })),
       ...sales.map((s): Item => ({ kind: "sale", id: s.id, at: s.at_seconds, data: s })),
     ];
     return items.sort((a, b) => a.at - b.at);
-  }, [messages, mine, sales, myName]);
+  }, [messages, mine, sales, locale]);
 
   // Only locate the visible boundary on each tick; normalize and sort when data changes.
   let low = 0;
@@ -223,15 +235,33 @@ export function SimulatedChat({
     if (stickRef.current) scrollToBottom();
   }, [visible.length]);
 
+  async function send(name: string) {
+    const text = draft.trim();
+    if (!text || !name.trim() || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setSendError(false);
+    const at = Math.max(0, Math.floor(elapsed));
+    try {
+      if (webinarId && sessionStart) {
+        const result = await captureChatMessage({ webinarId, registrationToken, sessionStart, name: name.trim().slice(0, 100), message: text, elapsed: at });
+        if (!result.ok) throw new Error("chat save failed");
+      }
+      seq.current += 1;
+      stickRef.current = true;
+      setMine((prev) => [...prev, { id: `me-${seq.current}`, at, message: text, name }]);
+      setDraft("");
+    } catch { setSendError(true); }
+    finally { sendingRef.current = false; setSending(false); }
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
-    seq.current += 1;
-    // A própria mensagem sempre aparece: volta para o fim do chat.
-    stickRef.current = true;
-    setMine((prev) => [...prev, { id: `me-${seq.current}`, at: Math.max(0, elapsed), message: text }]);
-    setDraft("");
+    if (!draft.trim()) return;
+    let name = viewerName?.trim() || guestName.trim();
+    if (!name) { try { name = sessionStorage.getItem(nameKey)?.trim() || ""; } catch {} }
+    if (!name) { setNameOpen(true); return; }
+    void send(name);
   }
 
   return (
@@ -287,9 +317,12 @@ export function SimulatedChat({
       )}
       </div>
 
+      {webinarId && <p className="px-3 pt-2 text-xs text-[var(--hw-muted)]">{locale === "es" ? "Los mensajes pueden guardarse hasta 7 días y reutilizarse sin tu nombre en sesiones posteriores." : "As mensagens podem ser salvas por até 7 dias e reutilizadas sem seu nome em sessões futuras."}</p>}
+      {sendError && <p role="alert" className="px-3 text-xs text-red-500">{locale === "es" ? "No se pudo enviar. Inténtalo de nuevo." : "Não foi possível enviar. Tente novamente."}</p>}
       <form onSubmit={submit} className="flex items-center gap-2 border-t border-[var(--hw-border)] p-3">
         <input
           value={draft}
+          disabled={sending}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={200}
           placeholder={locale === "es" ? "Enviar mensaje…" : "Enviar mensagem…"}
@@ -297,12 +330,28 @@ export function SimulatedChat({
         />
         <button
           type="submit"
-          disabled={!draft.trim()}
+          disabled={!draft.trim() || sending}
           className="rounded-full bg-[var(--hw-red)] px-4 py-2.5 text-[14px] font-semibold text-white transition hover:bg-[var(--hw-red-hover)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           {locale === "es" ? "Enviar" : "Enviar"}
         </button>
       </form>
+      {nameOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
+        <form role="dialog" aria-modal="true" aria-label={locale === "es" ? "Tu nombre" : "Seu nome"} className="w-full max-w-sm space-y-4 rounded-2xl bg-[var(--hw-surface)] p-6 shadow-xl" onSubmit={(e) => {
+          e.preventDefault();
+          const name = guestName.trim();
+          if (!name) return;
+          try { sessionStorage.setItem(nameKey, name); } catch {}
+          setNameOpen(false);
+          void send(name);
+        }}>
+          <h2 className="text-lg font-semibold">{locale === "es" ? "Participa en el chat" : "Participe do chat"}</h2>
+          <label className="block text-sm">{locale === "es" ? "¿Cómo te llamas?" : "Como você se chama?"}
+            <input autoFocus required maxLength={100} value={guestName} onChange={(e) => setGuestName(e.target.value)} className="mt-2 w-full rounded-lg border border-[var(--hw-border)] bg-[var(--hw-bg-soft)] p-3" />
+          </label>
+          <div className="flex justify-end gap-3"><button type="button" onClick={() => { setGuestName(""); setNameOpen(false); }}>Cancelar</button><button disabled={!guestName.trim()} className="rounded-lg bg-[var(--hw-red)] px-4 py-2 text-white">Entrar</button></div>
+        </form>
+      </div>}
     </div>
   );
 }
