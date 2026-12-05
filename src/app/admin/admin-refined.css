@@ -1,0 +1,92 @@
+/* Refinamento visual do admin. Paleta slate/dourada e estados semânticos preservados. */
+.admin-refined {
+  display: contents;
+  --admin-focus: #cbad78;
+  --admin-card-shadow: 0 1px 2px rgb(0 0 0 / 12%), 0 8px 24px -18px rgb(0 0 0 / 55%);
+}
+
+/* Tipografia e leitura: hierarquia sem alterar a escala das páginas. */
+.admin-refined :where(h1, h2, h3):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) {
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.admin-refined :where(p.text-slate-500, span.text-slate-500, label.text-slate-500):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) {
+  color: var(--color-slate-400, #94a3b8);
+}
+.admin-refined :where(p, label):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) {
+  overflow-wrap: anywhere;
+}
+.admin-refined :where(.tabular-nums, table) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cartões, listas e formulários continuam usando as superfícies atuais. */
+.admin-refined :where([class*="border-slate-800"][class*="bg-slate-900"][class*="rounded"]):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) {
+  box-shadow: var(--admin-card-shadow);
+  min-width: 0;
+}
+.admin-refined :where(a[class*="border-slate-800"][class*="bg-slate-900"], .group[class*="border-slate-800"][class*="bg-slate-900"]):hover {
+  box-shadow: 0 8px 24px -18px rgb(0 0 0 / 75%), inset 0 1px 0 rgb(255 255 255 / 3%);
+}
+
+/* Navegação: destaque mais definido usando o dourado existente. */
+.admin-refined :where(aside nav, #admin-mobile-menu nav) > a {
+  min-height: 44px;
+  border-radius: 10px;
+}
+.admin-refined :where(aside nav, #admin-mobile-menu nav) > a[class~="bg-slate-800/70"] {
+  box-shadow: inset 3px 0 0 var(--admin-focus), 0 1px 3px rgb(0 0 0 / 16%);
+}
+.admin-refined :where(aside nav, #admin-mobile-menu nav) > a:not([class~="bg-slate-800/70"]):hover {
+  box-shadow: inset 0 0 0 1px rgb(148 163 184 / 10%);
+}
+
+/* Interação consistente sem mexer em estados, ações ou componentes do lead. */
+.admin-refined :where(button, a, input, select, textarea, summary):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)):focus-visible {
+  outline: 2px solid var(--admin-focus);
+  outline-offset: 3px;
+}
+.admin-refined :where(button:not(:disabled), summary, select:not(:disabled)) { cursor: pointer; }
+.admin-refined :where(button:disabled, input:disabled, select:disabled) { cursor: not-allowed; }
+.admin-refined :where(input:not([type="checkbox"], [type="radio"], [type="color"], [type="hidden"], [type="range"], [type="file"]), select, textarea):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) {
+  max-width: 100%;
+  min-width: 0;
+}
+.admin-refined :where(input:not([type="checkbox"], [type="radio"], [type="color"], [type="hidden"], [type="range"], [type="file"]), select):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) {
+  min-height: 40px;
+}
+.admin-refined :where(input[type="checkbox"].sr-only:focus-visible) + span {
+  outline: 2px solid var(--admin-focus);
+  outline-offset: 3px;
+}
+.admin-refined :where(textarea):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) { resize: vertical; }
+.admin-refined :where(button[type="submit"], form > button):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) { touch-action: manipulation; }
+
+/* Relatórios: leitura das colunas e acompanhamento de linha sem alterar os dados. */
+.admin-refined :where(table) { border-collapse: collapse; }
+.admin-refined :where(thead th) { font-weight: 600; vertical-align: bottom; }
+.admin-refined :where(tbody td) { vertical-align: middle; }
+.admin-refined :where(tbody tr):hover { background-color: rgb(148 163 184 / 4%); }
+.admin-refined :where(.overflow-x-auto) { overscroll-behavior-inline: contain; }
+
+@media (max-width: 767px) {
+  .admin-refined :where(main) > div { padding-inline: clamp(12px, 4vw, 20px); }
+  .admin-refined :where(input:not([type="checkbox"], [type="radio"], [type="color"], [type="hidden"], [type="range"], [type="file"]), select, textarea):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) {
+    font-size: 16px;
+  }
+  .admin-refined :where(input:not([type="checkbox"], [type="radio"], [type="color"], [type="hidden"], [type="range"], [type="file"]), select, button[type="submit"]):not(:where(.cap-theme *, .hw-theme *, .lead-theme *)) {
+    min-height: 44px;
+  }
+  .admin-refined :where(header.md\:hidden) button { min-width: 44px; min-height: 44px; }
+  /* O stepper ganha rolagem própria para manter os nomes legíveis em telas estreitas. */
+  .admin-refined :where(main .flex.items-start.px-3):has(> a.group) {
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+  .admin-refined :where(main .flex.items-start.px-3) > a.group { min-width: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-refined :where(button, a, input, select, textarea) { transition: none; }
+  .admin-refined :where(.animate-pulse, .animate-ping) { animation: none; }
+}
