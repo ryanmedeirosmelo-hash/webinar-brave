@@ -10,6 +10,7 @@ import {
 import { input, label, card, saveBtn } from "../_steps";
 import type { ChatMessage } from "@/types/db";
 import { ChatImportForm } from "./ChatImportForm";
+import { toggleChatCapture, importCapturedChat } from "@/app/admin/chat-capture";
 import { ConfirmAction } from "@/components/ConfirmAction";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +29,11 @@ export default async function StepChat({
 }) {
   const { id } = await params;
   const supabase = supabaseAdmin();
-  const { data: wb } = await supabase.from("webinars").select("id").eq("id", id).single();
+  const { data: wb } = await supabase.from("webinars").select("id, chat_capture_enabled, timezone").eq("id", id).single();
   if (!wb) notFound();
+
+  const { data: captured, error: captureError } = await supabase.from("captured_chat_messages").select("id, author_name, message, at_seconds, session_start, imported_at")
+    .eq("webinar_id", id).gt("created_at", new Date(Date.now() - 7 * 86400000).toISOString()).order("created_at", { ascending: false }).limit(500);
 
   const { data: chat } = await supabase
     .from("chat_messages")
@@ -43,6 +47,33 @@ export default async function StepChat({
       {/* Configurar */}
       <div className="space-y-4">
         <h2 className="font-semibold text-white">Configure seu chat</h2>
+
+
+        <div className={card}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-semibold text-white">Salvar mensagens dos participantes</h3>
+            <form action={toggleChatCapture}>
+              <input type="hidden" name="webinar_id" value={id} />
+              <input type="hidden" name="enabled" value={String(!wb.chat_capture_enabled)} />
+              <button role="switch" disabled={!!captureError} aria-checked={!!wb.chat_capture_enabled} className={`rounded-full px-3 py-1 text-sm font-medium disabled:opacity-50 ${wb.chat_capture_enabled ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-200"}`}>{wb.chat_capture_enabled ? "Ativado" : "Desativado"}</button>
+            </form>
+          </div>
+          <p className="mt-2 text-sm text-slate-400">Guarde mensagens reais por 7 dias. Selecione quais reutilizar sem o nome do participante, identificadas como mensagens de sessões anteriores.</p>
+          {captureError && <p role="alert" className="mt-2 text-sm text-amber-400">Não foi possível acessar o armazenamento de mensagens. Verifique a configuração do banco.</p>}
+          <p className="mt-2 text-xs text-slate-400">Revise o conteúdo antes de importar e não selecione mensagens com dados pessoais. Mensagens adicionadas ao roteiro permanecem nele até serem removidas.</p>
+          <form action={importCapturedChat} className="mt-4 space-y-3">
+            <input type="hidden" name="webinar_id" value={id} />
+            <h4 className="text-sm font-medium text-white">Mensagens capturadas ({captured?.length ?? 0})</h4>
+            <div className="max-h-80 space-y-2 overflow-y-auto">
+              {(captured ?? []).map(m => <label key={m.id} className="flex items-start gap-2 rounded-lg border border-slate-800 p-2 text-sm text-slate-200">
+                <input type="checkbox" name="message_id" value={m.id} disabled={!!m.imported_at} className="mt-1" />
+                <span className="min-w-0 break-words"><span className="text-xs text-slate-400">{hhmmss(m.at_seconds)} · {new Date(m.session_start).toLocaleString("pt-BR", { timeZone: wb.timezone })} · {m.author_name}{m.imported_at ? " · Adicionada" : ""}</span><br />{m.message}</span>
+              </label>)}
+              {!captured?.length && <p className="text-sm text-slate-500">Nenhuma mensagem capturada ainda.</p>}
+            </div>
+            <button className={saveBtn} disabled={!captured?.some(m => !m.imported_at)}>Adicionar selecionadas ao chat</button>
+          </form>
+        </div>
 
         {/* IA */}
         <div className={`${card} border-[#cbad78]/30`}>
