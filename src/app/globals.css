@@ -217,31 +217,22 @@ body:has(.onboarding-capture) {
 
 /* Protocolo Completo — acabamento compartilhado entre espera e sala. */
 .onboarding-room .hw-theme {
-  --hw-red: #176749;
-  --hw-red-hover: #10533a;
-  --hw-bg: #f3f8f4;
-  --hw-bg-soft: #f0f6f2;
-  --hw-surface: #ffffff;
-  --hw-chip: #e1eee5;
-  --hw-border: #cddfd3;
-  --hw-text: #173b2d;
-  --hw-muted: #536b5d;
-  --hw-shadow: 0 12px 40px -24px #174d3960;
+  --hw-shadow: 0 12px 40px -24px #00000033;
   font-family: var(--font-dm), var(--font-roboto), Arial, sans-serif;
-  background: radial-gradient(ellipse at top left, #deeee2, transparent 55%), var(--hw-bg);
+  background: #ffffff;
 }
-html:has(.onboarding-room), body:has(.onboarding-room) { background: #f3f8f4; }
+html:has(.onboarding-room), body:has(.onboarding-room) { background: #ffffff; }
 .onboarding-room .hw-theme > header { background: #ffffffed; }
 .onboarding-room .hw-theme > header > div { gap: 12px; }
 .onboarding-room .hw-theme > header > div > span:first-child { min-width: 0; }
 .onboarding-room .hw-theme > header > div > span:first-child > span:last-child { overflow-wrap: anywhere; }
 .onboarding-room button:focus-visible, .onboarding-room a:focus-visible {
-  outline: 2px solid #176749;
+  outline: 2px solid #dc2626;
   outline-offset: 3px;
 }
 .onboarding-room [data-room-state="waiting"] > div {
   background: #fff;
-  border: 1px solid #d4e4d8;
+  border: 1px solid #e5e5e5;
   border-radius: 24px;
   box-shadow: var(--hw-shadow);
   margin: clamp(16px, 5vw, 56px) auto;
@@ -256,22 +247,18 @@ html:has(.onboarding-room), body:has(.onboarding-room) { background: #f3f8f4; }
   width: clamp(56px, 18vw, 104px);
   padding: 16px 4px;
   border-radius: 16px;
-  background: #176749;
+  background: #dc2626;
   color: #fff;
   font-size: clamp(32px, 8vw, 56px);
-  box-shadow: 0 12px 30px -12px #17674966 !important;
+  box-shadow: 0 12px 30px -12px #dc262633 !important;
 }
 .onboarding-room [data-room-state="live"] [data-room-player]:not(.rounded-none) {
-  box-shadow: 0 12px 38px -20px #173b2d99;
-  outline: 1px solid #173b2d18;
+  box-shadow: 0 12px 38px -20px #00000040;
+  outline: 1px solid #00000018;
 }
 .onboarding-room [data-room-state="live"] [data-room-panel] { box-shadow: var(--hw-shadow); }
-.onboarding-room [data-room-state="live"] [role="tablist"] { background: #f5faf6; }
+.onboarding-room [data-room-state="live"] [role="tablist"] { background: #f9f9f9; }
 .onboarding-room [data-room-state="live"] [role="tab"] { min-height: 44px; }
-.onboarding-room [data-room-state="live"] [role="tab"][aria-selected="true"] {
-  background: #176749;
-  color: white;
-}
 @media (prefers-reduced-motion: reduce) {
   .onboarding-room .animate-ping, .onboarding-room .animate-pulse { animation: none; }
 }
