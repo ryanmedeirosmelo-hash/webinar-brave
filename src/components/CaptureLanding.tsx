@@ -46,6 +46,80 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
       : "Não perca tempo, vagas acabando:");
   const progress = Math.min(100, Math.max(0, webinar.progress_start ?? 0));
 
+  const isOnboarding = webinar.slug === "onboarding" && isSpanish;
+  const signup = (
+      <SignupForm
+        webinarId={webinar.id}
+        language={webinar.language}
+        availableTimes={webinar.available_times}
+        timezone={webinar.timezone}
+        type={webinar.type}
+        jitIntervalMinutes={webinar.jit_interval_minutes}
+        durationSeconds={webinar.duration_seconds}
+        recurrenceEnabled={webinar.recurrence_enabled}
+        recurrenceFreq={webinar.recurrence_freq}
+        recurrenceDays={webinar.recurrence_days}
+        formFields={webinar.form_fields}
+        detectedCountry={country}
+        leadTargets={leadTargets(trackingConfigFor(webinar))}
+        buttonLabel={
+          webinar.capture_button_label ||
+          (isSpanish ? "Ver transmisión" : "Confirme sua presença")
+        }
+        buttonColor={isOnboarding ? "#176749" : webinar.capture_button_color}
+        buttonTextColor={isOnboarding ? "#ffffff" : webinar.capture_button_text_color}
+      />
+  );
+
+  if (isOnboarding) {
+    return (
+      <div lang="es" className="cap-theme onboarding-capture min-h-screen">
+        <div className="mx-auto max-w-[1160px] px-5 py-7 sm:px-8 sm:py-12 lg:py-16">
+          <header className="mb-8 flex flex-wrap items-center justify-between gap-3 lg:mb-12">
+            <div className="flex items-center gap-2.5 text-sm font-bold tracking-tight text-[#194d39] sm:text-base">
+              <span className="grid size-9 place-items-center rounded-xl bg-[#176749] text-white">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21C9 18 4 14 4 9a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 5-5 9-8 12Z"/><path d="M8 12h2l1.5-2.5 2 5 1.5-2.5H17"/></svg>
+              </span>
+              Protocolo Completo
+            </div>
+            <span className="rounded-full border border-[#c8ded0] bg-white/70 px-3 py-1.5 text-xs font-semibold text-[#285e46]">Sesión de bienvenida</span>
+          </header>
+          <div className="grid items-start gap-9 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)] lg:gap-16">
+            <section className="min-w-0 lg:pt-5">
+              <p className="mb-4 text-xs font-bold tracking-[.14em] uppercase text-[#176749]">Tu primer paso</p>
+              <h1 className="max-w-xl text-balance text-[clamp(2rem,4vw,3.55rem)] font-bold leading-[1.1] tracking-[-.04em] text-[#173b2d]">
+                {richText(heading)}
+              </h1>
+              {body && <div className="mt-5 max-w-lg space-y-3 text-base leading-relaxed text-[#476154] sm:text-[17px]">
+                {paragraphs(body).map((p, i) => <p key={i}>{richText(p)}</p>)}
+              </div>}
+              {image && (
+                <div className="mt-8 hidden overflow-hidden rounded-3xl bg-[#dbe9df] lg:block">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img {...responsiveImage(image)} alt="" decoding="async" className="h-auto max-h-[340px] w-full object-contain" />
+                </div>
+              )}
+            </section>
+            <section aria-labelledby="onboarding-form-title" className="rounded-[24px] border border-[#d7e5db] bg-white p-5 shadow-[0_16px_60px_-28px_#174d3950] sm:p-8 lg:p-9">
+              <div className="mb-6 border-b border-[#e1ebe3] pb-5">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#176749]">Registro de acceso</p>
+                <h2 id="onboarding-form-title" className="text-2xl font-bold tracking-tight text-[#173b2d]">Reserva tu horario</h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#536b5d]">Elige una sesión disponible y completa tus datos para acceder a la clase.</p>
+              </div>
+              {signup}
+              <p className="mt-5 flex items-center justify-center gap-2 text-center text-xs leading-relaxed text-[#536b5d]">
+                <svg aria-hidden="true" className="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                Tus datos se utilizan para gestionar tu acceso.
+              </p>
+            </section>
+          </div>
+          <footer className="mt-10 border-t border-[#cbded0] pt-5 text-center text-xs text-[#536b5d]">Protocolo Completo · Bienvenida al programa</footer>
+        </div>
+      </div>
+    );
+  }
+
+
   return (
     <div
       lang={isSpanish ? "es-ES" : "pt-BR"}
@@ -76,27 +150,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
               )}
 
               <div className="mt-5 sm:mt-7 lg:mt-5">
-                <SignupForm
-                  webinarId={webinar.id}
-                  language={webinar.language}
-                  availableTimes={webinar.available_times}
-                  timezone={webinar.timezone}
-                  type={webinar.type}
-                  jitIntervalMinutes={webinar.jit_interval_minutes}
-                  durationSeconds={webinar.duration_seconds}
-                  recurrenceEnabled={webinar.recurrence_enabled}
-                  recurrenceFreq={webinar.recurrence_freq}
-                  recurrenceDays={webinar.recurrence_days}
-                  formFields={webinar.form_fields}
-                  detectedCountry={country}
-                  leadTargets={leadTargets(trackingConfigFor(webinar))}
-                  buttonLabel={
-                    webinar.capture_button_label ||
-                    (isSpanish ? "Ver transmisión" : "Confirme sua presença")
-                  }
-                  buttonColor={webinar.capture_button_color}
-                  buttonTextColor={webinar.capture_button_text_color}
-                />
+                {signup}
               </div>
             </div>
 
