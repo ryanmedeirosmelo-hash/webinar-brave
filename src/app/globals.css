@@ -172,3 +172,45 @@ body:has(.cap-theme) {
   background: #0aa94f;
   background-image: none;
 }
+
+/* Onboarding: uma identidade mais tranquila, isolada dos demais webinars. */
+.onboarding-capture {
+  --cap-ink: #173b2d;
+  --cap-muted: #536b5d;
+  --cap-line: #b9cfc1;
+  --cap-placeholder: #65796c;
+  --cap-live: #176749;
+  background: radial-gradient(ellipse at 0% 0%, #deeee2 0%, transparent 55%), #f3f8f4;
+}
+html:has(.onboarding-capture),
+body:has(.onboarding-capture) {
+  background: #f3f8f4;
+}
+.onboarding-capture form label,
+.onboarding-capture form > div > span {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.onboarding-capture form input:not([type="hidden"]),
+.onboarding-capture form select {
+  min-height: 48px;
+  font-size: 16px;
+}
+.onboarding-capture form input:focus-visible,
+.onboarding-capture form select:focus-visible,
+.onboarding-capture form button:focus-visible,
+.onboarding-capture form div:has(> select:focus-visible) {
+  outline: 2px solid #176749;
+  outline-offset: 3px;
+}
+.onboarding-capture form button {
+  min-height: 52px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.onboarding-capture form button:disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-capture form * { transition: none; }
+}
