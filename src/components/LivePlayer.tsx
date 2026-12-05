@@ -1324,45 +1324,47 @@ export function LivePlayer({
           a oferta libera, ela toma esse mesmo lugar; Chat continua acessível
           pela aba sem tirar a pessoa da transmissão. */}
       <div data-room-panel className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--hw-border)] bg-[var(--hw-surface)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-96px)] lg:flex-none">
-        <div
-          role="tablist"
-          aria-label={locale === "es" ? "Panel de la transmisión" : "Painel da transmissão"}
-          className="flex shrink-0 border-b border-[var(--hw-border)] p-1.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            id="webinar-panel-chat-tab"
-            aria-selected={sidePanelTab === "chat"}
-            aria-controls="webinar-panel-chat"
-            onClick={() => setSidePanelTab("chat")}
-            className={`flex-1 rounded-lg px-3 py-2 text-[14px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hw-red)] ${
-              sidePanelTab === "chat"
-                ? "bg-[var(--hw-chip)] text-[var(--hw-text)]"
-                : "text-[var(--hw-muted)] hover:text-[var(--hw-text)]"
-            }`}
+        {visibleOffer && (
+          <div
+            role="tablist"
+            aria-label={locale === "es" ? "Panel de la transmisión" : "Painel da transmissão"}
+            className="flex shrink-0 border-b border-[var(--hw-border)] p-1.5"
           >
-            Chat
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="webinar-panel-offer-tab"
-            aria-selected={sidePanelTab === "offer"}
-            aria-controls="webinar-panel-offer"
-            disabled={!visibleOffer}
-            onClick={() => setSidePanelTab("offer")}
-            className={`flex-1 rounded-lg px-3 py-2 text-[14px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hw-red)] ${
-              sidePanelTab === "offer"
-                ? "bg-[var(--hw-red)] text-white"
-                : visibleOffer
-                  ? "text-[var(--hw-red)] motion-safe:animate-pulse hover:text-[var(--hw-red)]"
-                  : "cursor-not-allowed text-[var(--hw-muted)] opacity-60"
-            }`}
-          >
-            Oferta
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              id="webinar-panel-chat-tab"
+              aria-selected={sidePanelTab === "chat"}
+              aria-controls="webinar-panel-chat"
+              onClick={() => setSidePanelTab("chat")}
+              className={`flex-1 rounded-lg px-3 py-2 text-[14px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hw-red)] ${
+                sidePanelTab === "chat"
+                  ? "bg-[var(--hw-chip)] text-[var(--hw-text)]"
+                  : "text-[var(--hw-muted)] hover:text-[var(--hw-text)]"
+              }`}
+            >
+              Chat
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="webinar-panel-offer-tab"
+              aria-selected={sidePanelTab === "offer"}
+              aria-controls="webinar-panel-offer"
+              disabled={!visibleOffer}
+              onClick={() => setSidePanelTab("offer")}
+              className={`flex-1 rounded-lg px-3 py-2 text-[14px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hw-red)] ${
+                sidePanelTab === "offer"
+                  ? "bg-[var(--hw-red)] text-white"
+                  : visibleOffer
+                    ? "text-[var(--hw-red)] motion-safe:animate-pulse hover:text-[var(--hw-red)]"
+                    : "cursor-not-allowed text-[var(--hw-muted)] opacity-60"
+              }`}
+            >
+              Oferta
+            </button>
+          </div>
+        )}
 
         {sidePanelTab === "offer" && visibleOffer ? (
           <div
@@ -1386,8 +1388,8 @@ export function LivePlayer({
         ) : (
           <div
             id="webinar-panel-chat"
-            role="tabpanel"
-            aria-labelledby="webinar-panel-chat-tab"
+            role={visibleOffer ? "tabpanel" : undefined}
+            aria-labelledby={visibleOffer ? "webinar-panel-chat-tab" : undefined}
             className="min-h-0 flex-1"
           >
             <SimulatedChat
