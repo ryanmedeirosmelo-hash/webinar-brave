@@ -74,6 +74,7 @@ export type ChatMessage = {
   at_seconds: number;
   author_name: string;
   message: string;
+  from_previous_session?: boolean;
 };
 
 export type Offer = {
@@ -132,7 +133,7 @@ export type Registration = {
 /** Webinar sem configurações internas (tokens das integrações, nome interno). */
 export type PublicWebinar = Omit<Webinar, "integrations" | "internal_name">;
 
-export type RoomChatMessage = Pick<ChatMessage, "id" | "at_seconds" | "author_name" | "message">;
+export type RoomChatMessage = Pick<ChatMessage, "id" | "at_seconds" | "author_name" | "message" | "from_previous_session">;
 
 export type RoomOffer = Pick<
   Offer,
