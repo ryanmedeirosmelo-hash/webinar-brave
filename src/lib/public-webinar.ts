@@ -10,7 +10,7 @@ import type {
 } from "@/types/db";
 
 /** Só os campos que o chat, a oferta e as notificações de venda exibem. */
-const CHAT_COLUMNS = "id, at_seconds, author_name, message";
+const CHAT_COLUMNS = "id, at_seconds, author_name, message, from_previous_session";
 export const OFFER_COLUMNS =
   "id, title, body, cta_label, cta_url, show_at_seconds, hide_at_seconds, image_url, image_desktop_url, original_price, offer_price, price_original_text, price_offer_text, disabled, open_same_window";
 const SALE_COLUMNS = "id, at_seconds, buyer_name, buyer_city, product_label";
