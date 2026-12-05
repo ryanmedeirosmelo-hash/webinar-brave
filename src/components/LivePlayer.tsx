@@ -926,17 +926,23 @@ export function LivePlayer({
     if (isFullscreen) exitPlayerFullscreen().catch(() => {});
   }, [exitPlayerFullscreen, isFullscreen, visibleOfferId]);
 
-  const shell = (content: React.ReactNode, live?: boolean) => (
-    <HwPage
-      logoUrl={logoUrl}
-      brandName={brand}
-      presenterName={presenterName}
-      live={live}
-      language={language}
-    >
-      {content}
-    </HwPage>
-  );
+  // Mantém o tema de boas-vindas restrito a este webinar e às fases de espera e aula.
+  const isOnboarding = webinarId === "85ee5742-8127-4a6b-b6c4-5456b4830920" || thankYouPath === "/obrigado/onboarding";
+  const shell = (content: React.ReactNode, live?: boolean) => {
+    const themed = isOnboarding && phase !== "ended";
+    const page = (
+      <HwPage
+        logoUrl={logoUrl}
+        brandName={brand}
+        presenterName={presenterName}
+        live={live}
+        language={language}
+      >
+        {themed ? <div data-room-state={live ? "live" : "waiting"}>{content}</div> : content}
+      </HwPage>
+    );
+    return themed ? <div className="onboarding-room">{page}</div> : page;
+  };
 
   // A inscrição continua indo para a sala/contagem antes da aula. Somente no
   // encerramento levamos a pessoa para a página final daquele webinar. Previews
@@ -1040,6 +1046,7 @@ export function LivePlayer({
       <div className="shrink-0 space-y-3 lg:space-y-4">
         <div
           ref={playerRef}
+          data-room-player
           /* `relative` só fora da tela cheia por CSS: as duas classes de
              posicionamento brigariam e a ordem do Tailwind venceria a do JSX.
              O tamanho vai explícito (h/w-dvh) porque a margem do `space-y-4`
@@ -1316,7 +1323,7 @@ export function LivePlayer({
       {/* O painel lateral/abaixo preserva o espaço e o tamanho do chat. Quando
           a oferta libera, ela toma esse mesmo lugar; Chat continua acessível
           pela aba sem tirar a pessoa da transmissão. */}
-      <div className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--hw-border)] bg-[var(--hw-surface)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-96px)] lg:flex-none">
+      <div data-room-panel className="flex min-h-[280px] flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--hw-border)] bg-[var(--hw-surface)] lg:sticky lg:top-[72px] lg:h-[calc(100dvh-96px)] lg:flex-none">
         <div
           role="tablist"
           aria-label={locale === "es" ? "Panel de la transmisión" : "Painel da transmissão"}
