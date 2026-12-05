@@ -1398,6 +1398,9 @@ export function LivePlayer({
               salesTitle={salesTitle}
               elapsed={elapsed}
               viewerName={viewerName}
+              webinarId={previewMode || draftMode ? null : webinarId}
+              registrationToken={registrationToken}
+              sessionStart={scheduledStartAtIso}
               presenterName={presenterName}
               presenterAvatarUrl={presenterAvatarUrl}
               viewers={audience.enabled ? viewers : null}
