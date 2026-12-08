@@ -6,10 +6,15 @@ import { LivePlayer } from "@/components/LivePlayer";
 import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
-import { getRoomContent } from "@/lib/public-webinar";
+import {
+  getRoomContent,
+  getRoomOffers,
+  getWebinarById,
+  roomScriptSrc,
+} from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
 import { RemoveQueryParam } from "@/components/LeadTracking";
-import type { Webinar, Registration } from "@/types/db";
+import type { Registration } from "@/types/db";
 
 type PageProps = {
   params: Promise<{ token: string }>;
@@ -23,15 +28,6 @@ const getRegistration = cache(async (token: string) => {
     .select("*")
     .eq("access_token", token)
     .maybeSingle<Registration>();
-  return data ?? null;
-});
-
-const getWebinarById = cache(async (id: string) => {
-  const { data } = await supabaseAdmin()
-    .from("webinars")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle<Webinar>();
   return data ?? null;
 });
 
@@ -53,17 +49,28 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
   const registration = await getRegistration(token);
   if (!registration) notFound();
 
-  const viewerKey = `${registration.id}:${registration.scheduled_start_at}`;
-  const [webinar, { messages, offers, sales }, { data: watchSession }] = await Promise.all([
-    getWebinarById(registration.webinar_id),
-    getRoomContent(registration.webinar_id),
-    supabaseAdmin()
-      .from("watch_sessions")
-      .select("last_position_seconds")
-      .eq("viewer_key", viewerKey)
-      .maybeSingle<{ last_position_seconds: number | null }>(),
-  ]);
+  // Vem do cache: não é mais uma ida ao banco depois da inscrição.
+  const webinar = await getWebinarById(registration.webinar_id);
   if (!webinar) notFound();
+
+  // Webinar no ar: o roteiro do chat sai do HTML e é baixado pela sala (CDN).
+  // Fora do ar o link pessoal continua abrindo, mas a rota pública só serve
+  // webinars ativos — então o roteiro segue embutido.
+  const scriptSrc = webinar.status === "active" ? roomScriptSrc(webinar.id) : null;
+  const viewerKey = `${registration.id}:${registration.scheduled_start_at}`;
+  const [room, { data: watchSession }] = await Promise.all([
+    scriptSrc
+      ? getRoomOffers(webinar.id).then((offers) => ({ offers, messages: undefined, sales: undefined }))
+      : getRoomContent(webinar.id),
+    // O ponto salvo só é usado com a continuidade ligada.
+    webinar.resume_progress_enabled
+      ? supabaseAdmin()
+          .from("watch_sessions")
+          .select("last_position_seconds")
+          .eq("viewer_key", viewerKey)
+          .maybeSingle<{ last_position_seconds: number | null }>()
+      : Promise.resolve({ data: null }),
+  ]);
 
   return (
     <main className="min-h-full">
@@ -83,9 +90,10 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={registration.scheduled_start_at}
         timezone={webinar.timezone}
-        messages={messages}
-        offers={offers}
-        sales={sales}
+        messages={room.messages}
+        offers={room.offers}
+        sales={room.sales}
+        scriptSrc={scriptSrc}
         salesTitle={webinar.sales_notification_title}
         autoplay={webinar.video_autoplay}
         fullscreen={webinar.video_fullscreen}

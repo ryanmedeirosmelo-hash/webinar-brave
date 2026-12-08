@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { abDestinationPath, isABPage } from "@/lib/ab-links";
@@ -39,8 +39,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { data: slug, error } = await db.rpc("assign_webinar_ab", { p_test_id: testId, p_visitor_id: visitor });
   if (error) { console.error("AB assignment failed", error.code); return unavailable(503); }
   if (!slug || typeof slug !== "string") return unavailable();
-  const { error: exposureError } = await db.rpc("record_webinar_ab_exposure", { p_test_id: testId, p_visitor_id: visitor });
-  if (exposureError) console.error("AB exposure failed", exposureError.code);
+  // A exposição é idempotente e só alimenta o relatório: grava depois que o
+  // redirecionamento já saiu, em vez de segurar o lead por mais uma ida ao banco.
+  after(async () => {
+    const { error: exposureError } = await db.rpc("record_webinar_ab_exposure", { p_test_id: testId, p_visitor_id: visitor });
+    if (exposureError) console.error("AB exposure failed", exposureError.code);
+  });
   const target = request.nextUrl.clone();
   target.pathname = abDestinationPath(slug, page);
   target.searchParams.delete("pagina");

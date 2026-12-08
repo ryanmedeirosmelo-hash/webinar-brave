@@ -6,8 +6,8 @@ import { SupportBox } from "@/components/SupportBox";
 import { ThankYouOffer } from "@/components/ThankYouOffer";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { supportWhatsAppNumber } from "@/lib/whatsapp";
-import type { Registration, RoomOffer } from "@/types/db";
-import { getActiveSingleWebinar, OFFER_COLUMNS } from "@/lib/public-webinar";
+import type { Registration } from "@/types/db";
+import { getActiveSingleWebinar, getRoomOffers } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
 import { trackingConfigFor } from "@/lib/tracking";
 import { WebinarTracking } from "@/components/WebinarTracking";
@@ -48,7 +48,9 @@ export default async function ThankYouPage({
   const presenterName = webinar.presenter_name?.trim() || null;
   const brandName = presenterName || title;
   const requestedToken = typeof acesso === "string" ? acesso : null;
-  const [{ data: registration }, { data: offers }] = await Promise.all([
+  // A turma inteira chega aqui no mesmo segundo, quando a aula acaba: a oferta
+  // vem do cache e só a inscrição (pessoal) ainda consulta o banco.
+  const [{ data: registration }, offers] = await Promise.all([
     requestedToken
       ? supabase
           .from("registrations")
@@ -57,12 +59,7 @@ export default async function ThankYouPage({
           .eq("webinar_id", webinar.id)
           .maybeSingle<Pick<Registration, "access_token" | "scheduled_start_at">>()
       : Promise.resolve({ data: null }),
-    supabase
-      .from("offers")
-      .select(OFFER_COLUMNS)
-      .eq("webinar_id", webinar.id)
-      .order("show_at_seconds", { ascending: true })
-      .returns<RoomOffer[]>(),
+    getRoomOffers(webinar.id),
   ]);
   return (
     <HwPage
@@ -109,10 +106,10 @@ export default async function ThankYouPage({
             </p>
           </div>
 
-          {(offers ?? []).some((offer) => !offer.disabled) && (
+          {offers.some((offer) => !offer.disabled) && (
             <ThankYouOffer
               slug={webinar.slug}
-              offers={offers ?? []}
+              offers={offers}
               webinarId={webinar.id}
               registrationToken={registration?.access_token ?? null}
               sessionStartIso={registration?.scheduled_start_at ?? null}

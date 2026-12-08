@@ -47,9 +47,12 @@ type Props = {
   leadTargets?: LeadTargets;
   /** Convite do grupo de WhatsApp da turma, exibido na contagem. */
   whatsappGroupUrl?: string | null;
-  messages: RoomChatMessage[];
+  /** Roteiro embutido — só na revisão do painel (/rascunho). */
+  messages?: RoomChatMessage[];
   offers: RoomOffer[];
-  sales: RoomSale[];
+  sales?: RoomSale[];
+  /** Rota do roteiro do chat: a sala baixa só quando a aula vai começar. */
+  scriptSrc?: string | null;
 };
 
 let clockNow = 0;
@@ -134,6 +137,7 @@ export function RegisterGate({
   messages,
   offers,
   sales,
+  scriptSrc,
   draftView,
 }: Props) {
   const locale = publicLocaleFor(webinar.language);
@@ -362,6 +366,7 @@ export function RegisterGate({
         messages={messages}
         offers={offers}
         sales={sales}
+        scriptSrc={scriptSrc}
         salesTitle={webinar.sales_notification_title}
         autoplay={webinar.video_autoplay}
         fullscreen={webinar.video_fullscreen}
@@ -445,6 +450,7 @@ export function RegisterGate({
         messages={messages}
         offers={offers}
         sales={sales}
+        scriptSrc={scriptSrc}
         salesTitle={webinar.sales_notification_title}
         autoplay={webinar.video_autoplay}
         fullscreen={webinar.video_fullscreen}
@@ -503,6 +509,7 @@ export function RegisterGate({
           messages={messages}
           offers={offers}
           sales={sales}
+          scriptSrc={scriptSrc}
           salesTitle={webinar.sales_notification_title}
           autoplay={webinar.video_autoplay}
           fullscreen={webinar.video_fullscreen}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isAdminSession } from "@/lib/admin-auth";
+import { expirePublicContent } from "@/lib/public-content-cache";
 
 export const runtime = "nodejs";
 
@@ -31,5 +32,6 @@ export async function POST(request: Request) {
   }
 
   await supabase.from("webinars").update({ video_path: key }).eq("id", webinarId);
+  expirePublicContent();
   return NextResponse.json({ ok: true, path: key });
 }

@@ -13,9 +13,8 @@ type Props = PublicWebinarRoomData & {
 /** Sala pública sem cadastro: o LivePlayer grava presença anônima por navegador. */
 export function PublicWebinarRoom({
   webinar,
-  messages,
   offers,
-  sales,
+  scriptSrc,
   scheduledStartAtIso,
 }: Props) {
   return (
@@ -36,9 +35,8 @@ export function PublicWebinarRoom({
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={scheduledStartAtIso}
         timezone={webinar.timezone}
-        messages={messages}
         offers={offers}
-        sales={sales}
+        scriptSrc={scriptSrc}
         salesTitle={webinar.sales_notification_title}
         autoplay={webinar.video_autoplay}
         fullscreen={webinar.video_fullscreen}
