@@ -9,7 +9,8 @@ import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import {
   getActiveSingleWebinar,
-  getRoomContent,
+  getRoomOffers,
+  roomScriptSrc,
   toPublicWebinar,
 } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
@@ -43,7 +44,7 @@ export default async function WebinarLandingPage({ params }: PageProps) {
     (webinar.recurrence_days?.length ?? 0) > 0;
 
   if (isWeekly) {
-    const { messages, offers, sales } = await getRoomContent(webinar.id);
+    const offers = await getRoomOffers(webinar.id);
     return (
       <main className="min-h-full">
         {trackingScripts}
@@ -53,9 +54,8 @@ export default async function WebinarLandingPage({ params }: PageProps) {
           supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
           leadTargets={leadTargets(tracking)}
           whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
-          messages={messages}
           offers={offers}
-          sales={sales}
+          scriptSrc={roomScriptSrc(webinar.id)}
         />
       </main>
     );
@@ -65,7 +65,7 @@ export default async function WebinarLandingPage({ params }: PageProps) {
   // sem formulário de inscrição. No horário, troca pro vídeo inline (igual /watch).
   // Liga em: Admin → etapa Espera → Página de espera = "Landing Page personalizada".
   if (webinar.waiting_room_page === "landing") {
-    const { messages, offers, sales } = await getRoomContent(webinar.id);
+    const offers = await getRoomOffers(webinar.id);
     // Sem inscrito: o servidor decide o próximo início (JIT → próximo intervalo).
     const scheduledStartAtIso = nextSessionStart(webinar).toISOString();
 
@@ -87,9 +87,8 @@ export default async function WebinarLandingPage({ params }: PageProps) {
           durationSeconds={webinar.duration_seconds}
           scheduledStartAtIso={scheduledStartAtIso}
           timezone={webinar.timezone}
-          messages={messages}
           offers={offers}
-          sales={sales}
+          scriptSrc={roomScriptSrc(webinar.id)}
           salesTitle={webinar.sales_notification_title}
           autoplay={webinar.video_autoplay}
           fullscreen={webinar.video_fullscreen}

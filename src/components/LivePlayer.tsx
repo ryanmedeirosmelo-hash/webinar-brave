@@ -8,6 +8,7 @@ import {
   recordAnonHeartbeat,
 } from "@/app/actions/heartbeat";
 import { SimulatedChat } from "./SimulatedChat";
+import { useRoomScript } from "./useRoomScript";
 import { findVisibleOffer, TimedOffer } from "./TimedOffer";
 import { SupportBox } from "./SupportBox";
 import { CountdownActions } from "./CountdownActions";
@@ -44,9 +45,14 @@ type Props = {
   /** Fuso do webinar — define até que horas a oferta continua na tela de
    *  encerrado (POST_LIVE_OFFER_UNTIL). Sem ele, a tela fica sem oferta. */
   timezone?: string | null;
-  messages: RoomChatMessage[];
+  /** Roteiro do chat embutido — só na revisão do painel e no link pessoal de
+   *  um webinar fora do ar. Nas salas públicas use `scriptSrc`. */
+  messages?: RoomChatMessage[];
   offers: RoomOffer[];
-  sales: RoomSale[];
+  sales?: RoomSale[];
+  /** Rota do roteiro do chat. Com ela, as ~1.500 mensagens saem do HTML e
+   *  são baixadas no último minuto da contagem ou ao entrar com a aula no ar. */
+  scriptSrc?: string | null;
   salesTitle?: string | null;
   autoplay?: boolean;
   fullscreen?: boolean;
@@ -82,6 +88,10 @@ type Props = {
 };
 
 type Phase = "before" | "live" | "ended";
+
+/** Referências estáveis enquanto o roteiro não chega (o chat memoiza por elas). */
+const NO_MESSAGES: RoomChatMessage[] = [];
+const NO_SALES: RoomSale[] = [];
 
 /** APIs WebKit de tela cheia, ainda necessárias no Safari mais antigo. Só as
  * usamos no CONTAINER do player: `video.webkitEnterFullscreen` entrega o vídeo
@@ -229,6 +239,7 @@ export function LivePlayer({
   messages,
   offers,
   sales,
+  scriptSrc,
   salesTitle,
   autoplay,
   fullscreen,
@@ -819,6 +830,14 @@ export function LivePlayer({
   useEffect(() => {
     if (preloadWindow && isHlsUrl(videoUrl) && !isSafariBrowser()) import("hls.js").catch(() => {});
   }, [preloadWindow, videoUrl]);
+  // O roteiro do chat chega junto com o hls.js: no 0:00 ele já está aqui.
+  const script = useRoomScript({
+    src: scriptSrc,
+    messages,
+    sales,
+    wanted: phase === "live" || preloadWindow,
+    bypassCache: Boolean(previewMode),
+  });
   useEffect(() => {
     if (!preconnectWindow) return;
     const origin = videoOrigin(videoUrl);
@@ -1393,8 +1412,9 @@ export function LivePlayer({
             className="min-h-0 flex-1"
           >
             <SimulatedChat
-              messages={messages}
-              sales={sales}
+              messages={script?.messages ?? NO_MESSAGES}
+              sales={script?.sales ?? NO_SALES}
+              loading={!script}
               salesTitle={salesTitle}
               elapsed={elapsed}
               viewerName={viewerName}

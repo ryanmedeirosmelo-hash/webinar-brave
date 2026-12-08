@@ -146,6 +146,7 @@ export function SimulatedChat({
   presenterAvatarUrl,
   viewers,
   embedded = false,
+  loading = false,
   language,
 }: {
   messages: RoomChatMessage[];
@@ -164,6 +165,8 @@ export function SimulatedChat({
   /** Quando o chat está dentro do painel com abas, o contorno pertence ao
    * painel externo — evita desenhar um segundo card dentro dele. */
   embedded?: boolean;
+  /** O roteiro ainda está a caminho (baixado sob demanda pela sala). */
+  loading?: boolean;
   language?: string | null;
 }) {
   const locale = publicLocaleFor(language);
@@ -287,9 +290,13 @@ export function SimulatedChat({
       >
         {visible.length === 0 && (
           <p className="text-[14px] text-[var(--hw-muted)]">
-            {locale === "es"
-              ? "Los mensajes aparecerán durante la clase…"
-              : "As mensagens aparecerão durante a aula…"}
+            {loading
+              ? locale === "es"
+                ? "Cargando mensajes…"
+                : "Carregando mensagens…"
+              : locale === "es"
+                ? "Los mensajes aparecerán durante la clase…"
+                : "As mensagens aparecerão durante a aula…"}
           </p>
         )}
         {rendered.map((item) => (

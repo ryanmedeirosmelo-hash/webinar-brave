@@ -9,6 +9,9 @@ import { phoneKey } from "@/lib/phone";
 import { getInvitedPhonesByDay } from "@/app/admin/disparos";
 import type { Webinar } from "@/types/db";
 import { ADMIN_TIMEZONE } from "@/lib/brand";
+// Toda gravação que muda o que o lead vê chama `expirePublicContent()` logo
+// depois de gravar: as páginas públicas leem webinar, oferta e chat do cache.
+import { expirePublicContent } from "@/lib/public-content-cache";
 
 function slugify(input: string) {
   return input
@@ -74,6 +77,7 @@ export async function createWebinar(formData: FormData) {
     .single();
 
   if (error || !data) throw new Error(error?.message ?? "Falha ao criar webinar");
+  expirePublicContent();
   redirect(`/admin/webinars/${data.id}`);
 }
 
@@ -217,6 +221,7 @@ export async function updateWebinar(formData: FormData) {
   if (Object.keys(u).length > 0) {
     const { error } = await supabaseAdmin().from("webinars").update(u).eq("id", id);
     if (error) throw new Error(error.message);
+    expirePublicContent();
   }
 
   revalidatePath(`/admin/webinars/${id}`, "layout");
@@ -267,6 +272,7 @@ export async function archiveWebinar(
     .update({ status: ARCHIVED })
     .eq("id", result.webinar.id);
   if (error) return { error: "Não foi possível arquivar. Tente de novo." };
+  expirePublicContent();
 
   revalidatePath("/admin");
   revalidatePath(`/admin/webinars/${result.webinar.id}`, "layout");
@@ -285,6 +291,7 @@ export async function restoreWebinar(formData: FormData) {
     .eq("id", id)
     .eq("status", ARCHIVED);
   if (error) throw new Error(error.message);
+  expirePublicContent();
 
   revalidatePath("/admin");
   revalidatePath(`/admin/webinars/${id}`, "layout");
@@ -315,6 +322,7 @@ export async function deleteWebinarPermanently(
           : "Não foi possível excluir. Tente de novo.",
     };
   }
+  expirePublicContent();
 
   revalidatePath("/admin");
   redirect("/admin");
@@ -328,6 +336,7 @@ export async function publishWebinar(formData: FormData) {
 
   const { error } = await supabaseAdmin().from("webinars").update({ status: "active" }).eq("id", id);
   if (error) throw new Error(error.message);
+  expirePublicContent();
 
   revalidatePath("/admin");
   revalidatePath(`/admin/webinars/${id}`, "layout");
@@ -366,6 +375,7 @@ export async function duplicateWebinar(formData: FormData) {
       }
     }
   }
+  expirePublicContent();
   revalidatePath("/admin");
   redirect("/admin");
 }
@@ -382,6 +392,7 @@ export async function addChatMessage(formData: FormData) {
     author_name: String(formData.get("author_name") ?? "").trim() || "Participante",
     message: String(formData.get("message") ?? "").trim(),
   });
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}`);
 }
 
@@ -390,6 +401,7 @@ export async function deleteChatMessage(formData: FormData) {
   const id = String(formData.get("id"));
   const webinarId = String(formData.get("webinar_id"));
   await supabaseAdmin().from("chat_messages").delete().eq("id", id);
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}`);
 }
 
@@ -402,6 +414,7 @@ export async function clearChat(
   if (!webinarId) return { error: "Webinar inválido." };
   const { error } = await supabaseAdmin().from("chat_messages").delete().eq("webinar_id", webinarId);
   if (error) return { error: "Não foi possível excluir o chat. Tente de novo." };
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}`);
   return { ok: true };
 }
@@ -650,6 +663,7 @@ export async function importChatCsv(
   if (error) {
     return { error: `Não foi possível salvar as mensagens: ${error.message}` };
   }
+  expirePublicContent();
 
   revalidatePath(`/admin/webinars/${webinarId}/chat`);
   return {
@@ -678,6 +692,7 @@ export async function importSalesCsv(formData: FormData) {
     })
     .filter((r) => r.buyer_name);
   if (rows.length) await supabaseAdmin().from("sales_notifications").insert(rows);
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}/vendas`);
 }
 
@@ -737,6 +752,7 @@ export async function generateChat(formData: FormData) {
   }).sort((a, b) => a.at_seconds - b.at_seconds);
 
   await supabase.from("chat_messages").insert(rows);
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}`);
 }
 
@@ -757,6 +773,7 @@ export async function addOffer(formData: FormData) {
     offer_price: numOrNull(formData.get("offer_price")),
     image_url: String(formData.get("image_url") ?? "").trim() || null,
   });
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}`);
 }
 
@@ -765,6 +782,7 @@ export async function deleteOffer(formData: FormData) {
   const id = String(formData.get("id"));
   const webinarId = String(formData.get("webinar_id"));
   await supabaseAdmin().from("offers").delete().eq("id", id);
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}`);
 }
 
@@ -816,6 +834,7 @@ export async function saveOffer(formData: FormData) {
   } else {
     await supabase.from("offers").insert(data);
   }
+  expirePublicContent();
 
   revalidatePath(`/admin/webinars/${webinarId}/oferta`);
   const to = txt("__redirect");
@@ -845,6 +864,7 @@ export async function saveIntegrations(formData: FormData) {
     .update({ integrations, ...(publish ? { status: "active" } : {}) })
     .eq("id", webinarId);
   if (error) throw new Error(error.message);
+  expirePublicContent();
 
   revalidatePath(`/admin/webinars/${webinarId}/integracoes`);
   revalidatePath("/admin");
@@ -867,6 +887,7 @@ export async function addSalesNotification(formData: FormData) {
     product_label:
       String(formData.get("product_label") ?? "").trim() || "acabou de garantir a vaga",
   });
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}`);
 }
 
@@ -875,6 +896,7 @@ export async function deleteSalesNotification(formData: FormData) {
   const id = String(formData.get("id"));
   const webinarId = String(formData.get("webinar_id"));
   await supabaseAdmin().from("sales_notifications").delete().eq("id", id);
+  expirePublicContent();
   revalidatePath(`/admin/webinars/${webinarId}`);
 }
 
