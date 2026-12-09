@@ -1,0 +1,21 @@
+services:
+  worker:
+    build: .
+    init: true
+    restart: unless-stopped
+    shm_size: 1gb
+    env_file: ${ESTUDIO_ENV_FILE:-.env}
+    volumes:
+      - profile:/profile
+  login:
+    profiles: [login]
+    build: .
+    init: true
+    command: ["estudio-login"]
+    shm_size: 1gb
+    volumes:
+      - profile:/profile
+    ports:
+      - "127.0.0.1:5900:5900"
+volumes:
+  profile:

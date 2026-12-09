@@ -1,0 +1,8 @@
+{
+  "name": "webinar-brave-estudio-worker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright": "1.58.2"
+  }
+}
