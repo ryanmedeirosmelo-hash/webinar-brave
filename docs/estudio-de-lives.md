@@ -6,7 +6,7 @@ A primeira validação usa duas lives em Prática no ambiente de teste. O perfil
 
 ## Ambiente de teste
 
-1. Aplique a migração `20261209180000_estudio_de_lives.sql` no Supabase de teste. Ela cria a tabela `estudio_live_jobs` e o bucket privado `estudio-lives`. Confira se o limite de upload do projeto comporta os vídeos.
+1. Aplique a migração `20261209201114_estudio_de_lives.sql` no Supabase de teste. Ela cria a tabela `estudio_live_jobs` e o bucket privado `estudio-lives`. Confira se o limite de upload do projeto comporta os vídeos.
 2. No ambiente **Preview** do Vercel, configure `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` do Supabase de teste. Ajuste `ESTUDIO_LIVES_ENABLED=true` e `ESTUDIO_WORKER_TOKEN` com um token aleatório de pelo menos 32 caracteres. Deixe `ESTUDIO_ALLOW_PUBLIC=false` até validar as transmissões.
 3. Na VPS, copie `deploy/estudio/.env.example` para `deploy/estudio/.env`. Use a URL HTTPS do Preview, o mesmo token e os dados da chave permanente. A VPS recebe URLs temporárias de download e usa apenas o token do Estúdio para consultar a fila.
 
