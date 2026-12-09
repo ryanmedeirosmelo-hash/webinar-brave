@@ -1,0 +1,33 @@
+name: Estúdio de Lives
+
+on:
+  pull_request:
+    paths:
+      - "deploy/estudio/**"
+      - ".github/workflows/estudio-container.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the VPS image
+        run: docker build --tag estudio-pr deploy/estudio
+      - name: Check FFmpeg and persistent Chromium
+        run: |
+          docker run --rm --shm-size=1g --entrypoint sh estudio-pr -ec '
+            ffmpeg -version
+            xvfb-run -a node --input-type=module -e "
+              import { chromium } from \"playwright\";
+              const browser = await chromium.launchPersistentContext(\"/profile\", { headless: false });
+              try {
+                await browser.pages()[0].goto(\"about:blank\");
+              } finally {
+                await browser.close();
+              }
+            "
+          '

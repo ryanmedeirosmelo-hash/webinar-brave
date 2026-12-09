@@ -33,6 +33,7 @@ const ITEMS: Item[] = [
     match: (p) => p.startsWith("/admin/disparos"),
   },
   { href: "/admin/ao-vivo", label: "Audiência ao vivo", icon: "eye", match: (p) => p.startsWith("/admin/ao-vivo") },
+  { href: "/admin/estudio", label: "Estúdio de Lives", icon: "video", match: (p) => p.startsWith("/admin/estudio") },
   { href: "/admin/testes-ab", label: "Testes A/B", icon: "chart", match: (p) => p.startsWith("/admin/testes-ab") },
   { href: "#", label: "Configurações", icon: "settings", soon: true },
 ];
