@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { attachExtensionBridge } from "./extension-bridge.mjs";
+import { pairingPage } from "./pairing-page.mjs";
 import { runWorker } from "./run-worker.mjs";
 
 const host = "127.0.0.1";
@@ -11,6 +12,8 @@ const port = 4180;
 const directory = join(homedir(), ".config", "webinar-brave-estudio");
 const pairingFile = join(directory, "chrome-pairing.json");
 let processing = false;
+let code;
+const address = `http://${host}:${port}`;
 
 const pairingStore = {
   load() {
@@ -28,9 +31,13 @@ const pairingStore = {
   },
 };
 
-const server = createServer((_, response) => { response.writeHead(404).end(); });
+const server = createServer(pairingPage({
+  address, issueCode,
+  currentCode: () => bridge.pairingAvailable() ? code : undefined,
+  connected: () => bridge.connection()?.version === "0.4.6",
+}));
 const bridge = attachExtensionBridge(server, {
-  address: `http://${host}:${port}`,
+  address,
   canPair: () => !processing,
   pairingStore,
 });
@@ -40,17 +47,24 @@ await new Promise((resolve, reject) => {
 });
 
 function issueCode() {
-  if (processing) {
+  if (processing) return;
+  code = bridge.newCode();
+  return code;
+}
+
+function printCode() {
+  const issued = issueCode();
+  if (!issued) {
     console.log("Aguarde o fim da transmissão antes de parear outra aba.");
     return;
   }
-  console.log("Código de pareamento, válido por três minutos:", bridge.newCode().code);
+  console.log("Código de pareamento, válido por três minutos:", issued.code);
 }
 
 const terminal = createInterface({ input: process.stdin });
-terminal.on("line", (line) => { if (line.trim().toLowerCase() === "parear") issueCode(); });
-console.log("Transmissor do Chrome pronto. Digite parear para gerar um código.");
-if (process.stdin.isTTY) issueCode();
+terminal.on("line", (line) => { if (line.trim().toLowerCase() === "parear") printCode(); });
+console.log("Transmissor do Chrome pronto. Abra " + address + "/parear para gerar um código.");
+if (process.stdin.isTTY) printCode();
 
 await runWorker("ESTUDIO_CHROME_WORKER_TOKEN", () => {
   const connection = bridge.connection();

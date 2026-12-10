@@ -55,6 +55,6 @@ Preencha `.env.chrome` com a URL do painel, os dados da chave permanente e um to
 caffeinate -i node --env-file=.env.chrome chrome-worker.mjs
 ```
 
-Abra o Instagram na conta da live e clique na nova extensão. Use o código mostrado no terminal para conectar essa aba. Digite `parear` no terminal caso precise de outro código. Mantenha o Mac, o transmissor e o Chrome ligados no horário. O Chrome só consulta a fila quando a extensão está conectada. Se a aba mudar ou a sessão expirar, reconecte antes de programar uma live pública.
+No painel, clique em **Gerar código de conexão** para abrir o gerador local. Clique em **Gerar código** e copie o código. Abra o Instagram na conta da live, clique na nova extensão e cole o código para conectar essa aba. Você também pode digitar `parear` no terminal para gerar um código. Mantenha o Mac, o transmissor e o Chrome ligados no horário. O Chrome só consulta a fila quando a extensão está conectada. Se a aba mudar ou a sessão expirar, reconecte antes de programar uma live pública.
 
 Para publicar a mudança, aplique a migração `estudio_live_executor` antes do novo deploy da Vercel. Faça um ensaio em Prática com cada opção e confira no painel se cada transmissor executa suas próprias lives. Se estiver usando o Firefox na VPS, configure `ESTUDIO_BROWSER=firefox` e aponte `ESTUDIO_PROFILE_DIR` para o perfil autenticado.

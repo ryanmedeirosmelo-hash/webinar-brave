@@ -100,7 +100,13 @@ export function LiveStudio({ jobs, allowPublic }: { jobs: LiveJob[]; allowPublic
 
   return <>
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4 md:p-6">
-      <h2 className="text-lg font-semibold">{editing ? "Editar agendamento" : source ? "Duplicar agendamento" : "Agendar live"}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{editing ? "Editar agendamento" : source ? "Duplicar agendamento" : "Agendar live"}</h2>
+        <a href="http://127.0.0.1:4180/parear" target="_blank" rel="noopener noreferrer"
+          className={button + " inline-flex min-h-11 items-center"}>
+          Gerar código de conexão
+        </a>
+      </div>
       <fieldset disabled={busy} className="grid gap-4 md:grid-cols-2">
         <label>Vídeo
           <input key={fileRevision} type="file" accept=".mp4,.mov" className={field}
