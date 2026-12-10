@@ -57,3 +57,8 @@ next-env.d.ts
 
 # config local de agentes de IA
 /.claude/settings.local.json
+
+/deploy/estudio/.env.chrome
+
+!/deploy/estudio/.env.chrome.example
+/deploy/estudio/node_modules/

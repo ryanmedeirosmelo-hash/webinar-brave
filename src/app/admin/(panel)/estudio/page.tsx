@@ -19,7 +19,7 @@ export default async function StudioPage({ searchParams }: {
   let loadError = false;
   if (enabled) {
     let query = supabaseAdmin().from(ESTUDIO_TABLE)
-      .select("id,title,video_path,audience,scheduled_at,status,link,link_title,comment,message", { count: "exact" })
+      .select("id,title,video_path,audience,executor,scheduled_at,status,link,link_title,comment,message", { count: "exact" })
       .order("scheduled_at", { ascending: false }).order("id");
     if (status) query = query.eq("status", status);
     if (audience) query = query.eq("audience", audience);

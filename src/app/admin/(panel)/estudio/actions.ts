@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-auth";
-import { ESTUDIO_BUCKET, ESTUDIO_TABLE, studioEnabled, studioPublicEnabled, videoPath } from "@/lib/estudio";
+import { ESTUDIO_BUCKET, ESTUDIO_TABLE, studioEnabled, studioPublicEnabled, liveExecutors, videoPath } from "@/lib/estudio";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 async function requireStudio() {
@@ -29,7 +29,7 @@ export async function prepareVideoUpload(extension: string) {
 const draft = z.object({
   id: z.uuid().optional(), title: z.string().trim().min(1).max(150),
   path: z.string().regex(videoPath), audience: z.enum(["practice", "public"]),
-  at: z.iso.datetime(), link: z.string().trim().max(550),
+  executor: z.enum(liveExecutors).optional(), at: z.iso.datetime(), link: z.string().trim().max(550),
   linkTitle: z.string().trim().max(30), comment: z.string().trim().max(2200),
 });
 
@@ -52,7 +52,7 @@ export async function saveLive(input: unknown) {
   const { error: fileError } = await supabase.storage.from(ESTUDIO_BUCKET).info(item.path);
   if (fileError) throw new Error("O vídeo ainda não está disponível no armazenamento.");
   const fields = {
-    title: item.title, video_path: item.path, audience: item.audience, scheduled_at: item.at,
+    title: item.title, video_path: item.path, audience: item.audience, ...(item.executor ? { executor: item.executor } : {}), scheduled_at: item.at,
     link: item.link || null, link_title: item.linkTitle || null, comment: item.comment || null,
   };
   const result = item.id

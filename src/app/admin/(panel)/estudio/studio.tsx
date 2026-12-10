@@ -3,10 +3,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "tus-js-client";
+import type { LiveExecutor } from "@/lib/estudio";
 import { changeLive, prepareVideoUpload, releaseLive, saveLive } from "./actions";
 
 export type LiveJob = {
   id: string; title: string; video_path: string; audience: "practice" | "public"; scheduled_at: string;
+  executor: LiveExecutor;
   status: "scheduled" | "running" | "attention" | "finished" | "failed" | "cancelled";
   link: string | null; link_title: string | null; comment: string | null; message: string | null;
 };
@@ -17,7 +19,8 @@ const statuses: Record<LiveJob["status"], string> = {
 };
 const field = "mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5";
 const button = "rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-50";
-const empty = { title: "", audience: "practice", at: "", link: "", linkTitle: "", comment: "" };
+const executorNames: Record<LiveExecutor, string> = { vps: "VPS", chrome: "Extensão do Chrome" };
+const empty = { title: "", audience: "practice", executor: "vps" as LiveExecutor, at: "", link: "", linkTitle: "", comment: "" };
 const formatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short", timeStyle: "short", timeZone: "America/Fortaleza",
 });
@@ -45,7 +48,7 @@ export function LiveStudio({ jobs, allowPublic }: { jobs: LiveJob[]; allowPublic
     setUploaded(undefined);
     setFileRevision((revision) => revision + 1);
     setDraft(job ? {
-      title: job.title, audience: job.audience, at: edit ? new Date(Date.parse(job.scheduled_at) - 10800000).toISOString().slice(0, 16) : "",
+      title: job.title, audience: job.audience, executor: job.executor, at: edit ? new Date(Date.parse(job.scheduled_at) - 10800000).toISOString().slice(0, 16) : "",
       link: job.link ?? "", linkTitle: job.link_title ?? "", comment: job.comment ?? "",
     } : empty);
   }
@@ -107,6 +110,15 @@ export function LiveStudio({ jobs, allowPublic }: { jobs: LiveJob[]; allowPublic
         <label>Modo<select className={field} value={draft.audience} onChange={(e) => setDraft({ ...draft, audience: e.target.value })}>
           <option value="practice">Prática</option><option value="public" disabled={!allowPublic}>Público</option>
         </select></label>
+        <label>Executar por
+          <select className={field} value={draft.executor} aria-describedby="estudio-executor-help"
+            onChange={(event) => setDraft({ ...draft, executor: event.target.value === "chrome" ? "chrome" : "vps" })}>
+            <option value="vps">VPS</option><option value="chrome">Extensão do Chrome</option>
+          </select>
+          <span id="estudio-executor-help" className="mt-1 block text-sm text-slate-400">
+            {draft.executor === "chrome" ? "Mantenha o Chrome e o transmissor local ligados, com a extensão conectada." : "A VPS executa a live no horário agendado."}
+          </span>
+        </label>
         <label>Título<input className={field} maxLength={150} required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
         <label>Link<input className={field} type="url" maxLength={550} value={draft.link} onChange={(e) => setDraft({ ...draft, link: e.target.value })} /></label>
         <label>Título do botão<input className={field} maxLength={30} value={draft.linkTitle} onChange={(e) => setDraft({ ...draft, linkTitle: e.target.value })} /></label>
@@ -125,7 +137,7 @@ export function LiveStudio({ jobs, allowPublic }: { jobs: LiveJob[]; allowPublic
       {jobs.map(job => <li key={job.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
         <div className="min-w-0 break-words">
           <strong>{job.title}</strong>
-          <p className="text-sm text-slate-300">{formatter.format(new Date(job.scheduled_at))} · {job.audience === "public" ? "Público" : "Prática"} · {statuses[job.status]}</p>
+          <p className="text-sm text-slate-300">{formatter.format(new Date(job.scheduled_at))} · {job.audience === "public" ? "Público" : "Prática"} · {executorNames[job.executor]} · {statuses[job.status]}</p>
           {job.message && <p className="text-sm text-slate-400">{job.message}</p>}
         </div>
         <details className="relative shrink-0" onClick={(event) => {

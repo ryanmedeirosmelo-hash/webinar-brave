@@ -9,3 +9,6 @@ export function studioEnabled() {
 export function studioPublicEnabled() {
   return process.env.ESTUDIO_ALLOW_PUBLIC === "true";
 }
+
+export const liveExecutors = ["vps", "chrome"] as const;
+export type LiveExecutor = (typeof liveExecutors)[number];
