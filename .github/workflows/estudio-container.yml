@@ -21,6 +21,7 @@ jobs:
         run: |
           docker run --rm --shm-size=1g --entrypoint sh estudio-pr -ec '
             ffmpeg -version
+            node --test /app/pairing-page.test.mjs
             xvfb-run -a node --input-type=module -e "
               import { chromium } from \"playwright\";
               const browser = await chromium.launchPersistentContext(\"/profile\", { headless: false });
