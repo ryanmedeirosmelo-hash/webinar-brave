@@ -1,0 +1,13 @@
+:root { font: 14px/1.45 -apple-system, BlinkMacSystemFont, sans-serif; color: #221932; background: #f6f4fa; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; width: 300px; }
+main { padding: 16px; }
+h1 { margin: 0; font-size: 19px; }
+p { margin: 7px 0 14px; color: #5f5671; }
+label { display: block; margin-bottom: 5px; font-weight: 650; }
+input, button { width: 100%; min-height: 44px; border: 1px solid #8c819c; border-radius: 8px; padding: 8px 10px; font: inherit; }
+input { background: #fff; color: inherit; }
+button { margin-top: 8px; background: #5932a4; color: white; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .65; cursor: default; }
+:focus-visible { outline: 3px solid #5932a4; outline-offset: 2px; }

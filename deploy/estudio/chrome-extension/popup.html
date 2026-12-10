@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estúdio de Lives</title>
+<link rel="stylesheet" href="popup.css">
+<script type="module" src="popup.js"></script>
+<main>
+  <h1>Estúdio de Lives</h1>
+  <p id="status" role="status">Verificando a conexão…</p>
+  <button id="resume" type="button" hidden>Reconectar nesta aba</button>
+  <form id="pair" hidden>
+    <label for="code">Código gerado no painel</label>
+    <input id="code" type="text" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" autocomplete="off" required>
+    <button id="connect" type="submit">Conectar esta aba</button>
+  </form>
+  <button id="disconnect" type="button" hidden>Desconectar</button>
+</main>
+</html>

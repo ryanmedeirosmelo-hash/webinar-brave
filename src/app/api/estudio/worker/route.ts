@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { ESTUDIO_BUCKET, ESTUDIO_TABLE, studioEnabled, studioPublicEnabled } from "@/lib/estudio";
+import { ESTUDIO_BUCKET, ESTUDIO_TABLE, studioEnabled, studioPublicEnabled, type LiveExecutor } from "@/lib/estudio";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 const payload = z.discriminatedUnion("action", [
@@ -11,15 +11,21 @@ const payload = z.discriminatedUnion("action", [
   }),
 ]);
 
-function authorized(request: Request) {
-  const configured = process.env.ESTUDIO_WORKER_TOKEN ?? "";
-  const expected = Buffer.from("Bearer " + configured);
+function authorizedExecutor(request: Request): LiveExecutor | undefined {
   const received = Buffer.from(request.headers.get("authorization") ?? "");
-  return configured.length >= 32 && received.length === expected.length && timingSafeEqual(received, expected);
+  const matches = (token = "") => {
+    const expected = Buffer.from("Bearer " + token);
+    return token.length >= 32 && received.length === expected.length && timingSafeEqual(received, expected);
+  };
+  const vps = matches(process.env.ESTUDIO_WORKER_TOKEN);
+  const chrome = matches(process.env.ESTUDIO_CHROME_WORKER_TOKEN);
+  if (vps === chrome) return;
+  return chrome ? "chrome" : "vps";
 }
 
 export async function POST(request: Request) {
-  if (!studioEnabled() || !authorized(request)) return Response.json({ error: "Indisponível." }, { status: 401 });
+  const executor = authorizedExecutor(request);
+  if (!studioEnabled() || !executor) return Response.json({ error: "Indisponível." }, { status: 401 });
   const parsed = payload.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Comando inválido." }, { status: 400 });
   const input = parsed.data;
@@ -28,12 +34,12 @@ export async function POST(request: Request) {
   if (input.action === "result") {
     const { data, error } = await supabase.from(ESTUDIO_TABLE).update({
       status: input.status, message: input.message, finished_at: new Date().toISOString(),
-    }).eq("id", input.id).eq("run_token", input.token).in("status", ["running", input.status]).select("id").maybeSingle();
+    }).eq("id", input.id).eq("executor", executor).eq("run_token", input.token).in("status", ["running", input.status]).select("id").maybeSingle();
     if (error) return Response.json({ error: "Falha ao salvar o resultado." }, { status: 503 });
     return data ? Response.json({ ok: true }) : Response.json({ error: "Execução não encontrada." }, { status: 409 });
   }
 
-  const { data: job, error } = await supabase.rpc("estudio_live_claim", { p_allow_public: studioPublicEnabled() }).maybeSingle<{
+  const { data: job, error } = await supabase.rpc("estudio_live_claim", { p_allow_public: studioPublicEnabled(), p_executor: executor }).maybeSingle<{
     id: string; run_token: string; title: string; audience: "practice" | "public";
     video_path: string; link: string | null; link_title: string | null; comment: string | null;
   }>();

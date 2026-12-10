@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Estúdio de Lives · Webinar Brave",
+  "version": "0.4.6",
+  "description": "Conecta o transmissor do Webinar Brave à aba do Instagram que você selecionar.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
+  "action": {
+    "default_title": "Estúdio de Lives · Webinar Brave",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  }
+}
