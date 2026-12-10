@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { SubmitButton } from "@/components/SubmitButton";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { saveIntegrations } from "@/app/admin/actions";
+import { rotatePreviewCode, saveIntegrations } from "@/app/admin/actions";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { input, card, saveBtn } from "../_steps";
 import { Toggle, SectionTitle } from "../_fields";
 import { PublicLinkActions } from "@/components/PublicLinkActions";
@@ -57,6 +58,18 @@ export default async function StepIntegracoes({
     .single<Pick<Webinar, "integrations" | "slug" | "type">>();
   if (!w) notFound();
 
+  // Consulta separada: se a migração do código de preview ainda não rodou, só o
+  // card de preview avisa — o resto da página continua funcionando.
+  const { data: previewRow, error: previewError } = await supabaseAdmin()
+    .from("webinars")
+    .select("preview_code")
+    .eq("id", id)
+    .maybeSingle<Pick<Webinar, "preview_code">>();
+  const previewCode = previewError ? null : (previewRow?.preview_code ?? null);
+  const previewPath = previewCode
+    ? `/sala/${w.slug}?preview=${encodeURIComponent(previewCode)}`
+    : null;
+
   const map = (w.integrations ?? {}) as Record<string, Cfg>;
   const leadOrigin = publicLeadOrigin();
   const publicLinks = [
@@ -88,7 +101,8 @@ export default async function StepIntegracoes({
   ];
 
   return (
-    <form action={saveIntegrations} className={`${card} max-w-4xl`}>
+    <div className="max-w-4xl space-y-6">
+    <form action={saveIntegrations} className={card}>
       <input type="hidden" name="webinar_id" value={id} />
       <input type="hidden" name="__redirect" value={`/admin/webinars/${id}/integracoes?salvo=1`} />
 
@@ -179,5 +193,48 @@ export default async function StepIntegracoes({
         </SubmitButton>
       </div>
     </form>
+
+    {/* Fora do formulário de integrações: o modal de confirmação tem o próprio form. */}
+    <section className={card} aria-labelledby="preview-link-title">
+      <h2 id="preview-link-title" className="text-base font-semibold text-white">
+        Link de preview (uso interno)
+      </h2>
+      <p className="mt-1 text-sm leading-6 text-slate-400">
+        Abre a aula a qualquer hora, com avanço e velocidade liberados, sem contar
+        presença, chat nem cliques na oferta. Funciona para publicados e rascunhos.
+        Não compartilhe com leads: quem tiver o link assiste a aula inteira.
+      </p>
+
+      {previewPath ? (
+        <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.04] p-4">
+          <code className="block truncate rounded bg-slate-950 px-2 py-1.5 text-xs text-slate-300">
+            {previewPath}
+          </code>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <PublicLinkActions path={previewPath} pageName="preview" origin={leadOrigin} />
+            <ConfirmAction
+              action={rotatePreviewCode}
+              fields={{ webinar_id: id }}
+              triggerClassName="rounded-lg border border-amber-500/40 px-3 py-2 text-xs font-medium text-amber-200 transition hover:bg-amber-500/10"
+              trigger="Gerar novo código"
+              title="Gerar novo código de preview?"
+              description={
+                <p>
+                  O link de preview atual para de funcionar na hora. Use se ele vazou ou se
+                  alguém que tinha acesso saiu da equipe.
+                </p>
+              }
+              confirmLabel="Gerar novo código"
+            />
+          </div>
+        </div>
+      ) : (
+        <p className="mt-4 rounded-lg border border-slate-700 bg-slate-950/40 px-4 py-3 text-sm text-slate-400">
+          O link de preview aparece aqui depois que a migração{" "}
+          <code className="text-slate-300">webinar_preview_code</code> for aplicada no banco.
+        </p>
+      )}
+    </section>
+    </div>
   );
 }

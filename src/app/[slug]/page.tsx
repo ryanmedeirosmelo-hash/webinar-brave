@@ -5,7 +5,7 @@ import { LivePlayer } from "@/components/LivePlayer";
 import { RegisterGate } from "@/components/RegisterGate";
 import { nextSessionStart } from "@/lib/time";
 import { displayTitle } from "@/components/Brand";
-import { resolveVideoUrl } from "@/lib/video-source";
+import { videoHint } from "@/lib/video-playback";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import {
   getActiveSingleWebinar,
@@ -49,7 +49,7 @@ export default async function WebinarLandingPage({ params }: PageProps) {
         {trackingScripts}
         <RegisterGate
           webinar={toPublicWebinar(webinar)}
-          videoUrl={resolveVideoUrl(webinar)}
+          videoHint={videoHint(webinar)}
           supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
           leadTargets={leadTargets(tracking)}
           whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
@@ -83,7 +83,8 @@ export default async function WebinarLandingPage({ params }: PageProps) {
           language={webinar.language}
           webinarId={webinar.id}
           supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
-          videoUrl={resolveVideoUrl(webinar)}
+          videoHint={videoHint(webinar)}
+          videoAccess={{ kind: "room", webinarId: webinar.id, sessionStartIso: scheduledStartAtIso }}
           durationSeconds={webinar.duration_seconds}
           scheduledStartAtIso={scheduledStartAtIso}
           timezone={webinar.timezone}

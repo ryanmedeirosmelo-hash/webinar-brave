@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { LivePlayer } from "@/components/LivePlayer";
 import { displayTitle } from "@/components/Brand";
-import { resolveVideoUrl } from "@/lib/video-source";
+import { videoHint } from "@/lib/video-playback";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import { getRoomContent } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
@@ -13,7 +13,7 @@ import type { Webinar, Registration } from "@/types/db";
 
 type PageProps = {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ preview?: string; inscrito?: string }>;
+  searchParams: Promise<{ inscrito?: string }>;
 };
 
 /** Inscrição do link pessoal. Memoizado: metadados e página usam a mesma busca. */
@@ -45,10 +45,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function WatchPage({ params, searchParams }: PageProps) {
   const { token } = await params;
-  const { preview, inscrito } = await searchParams;
-  const previewMode = preview === "1" || preview === "true";
+  const { inscrito } = await searchParams;
+  // O antigo `?preview=1` saiu daqui: ele transformava qualquer link de
+  // inscrito em replay com barra de avanço, a qualquer hora. O preview agora é
+  // o link com código do painel (/sala/<slug>?preview=<código>).
   /** Chegou agora, direto do formulário de cadastro. */
-  const justRegistered = inscrito === "1" && !previewMode;
+  const justRegistered = inscrito === "1";
 
   const registration = await getRegistration(token);
   if (!registration) notFound();
@@ -79,7 +81,8 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
         logoUrl={webinar.logo_url}
         accentColor={webinar.capture_button_color}
         language={webinar.language}
-        videoUrl={resolveVideoUrl(webinar)}
+        videoHint={videoHint(webinar)}
+        videoAccess={{ kind: "registration", token }}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={registration.scheduled_start_at}
         timezone={webinar.timezone}
@@ -105,7 +108,6 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
         viewerName={registration.name}
         supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
         thankYouPath={`/obrigado/${webinar.slug}`}
-        previewMode={previewMode}
         calendarIcsHref={`/agenda/${encodeURIComponent(token)}`}
         whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
         justRegistered={justRegistered}

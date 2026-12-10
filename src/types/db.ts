@@ -19,6 +19,8 @@ export type Webinar = {
   description: string | null;
   video_url: string;
   video_path: string | null;
+  /** Código do link de preview do painel (/sala/<slug>?preview=<código>). Nunca vai ao navegador. */
+  preview_code?: string | null;
   duration_seconds: number;
   available_times: string[];
   timezone: string;
@@ -131,7 +133,7 @@ export type Registration = {
  * ------------------------------------------------------------------ */
 
 /** Webinar sem configurações internas (tokens das integrações, nome interno). */
-export type PublicWebinar = Omit<Webinar, "integrations" | "internal_name">;
+export type PublicWebinar = Omit<Webinar, "integrations" | "internal_name" | "preview_code">;
 
 export type RoomChatMessage = Pick<ChatMessage, "id" | "at_seconds" | "author_name" | "message" | "from_previous_session">;
 

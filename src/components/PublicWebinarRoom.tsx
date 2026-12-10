@@ -1,6 +1,6 @@
 import { LivePlayer } from "@/components/LivePlayer";
 import { displayTitle } from "@/components/Brand";
-import { resolveVideoUrl } from "@/lib/video-source";
+import { videoHint } from "@/lib/video-playback";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import type { PublicWebinarRoomData } from "@/lib/public-webinar";
 import { trackingConfigFor } from "@/lib/tracking";
@@ -8,19 +8,27 @@ import { WebinarTracking } from "./WebinarTracking";
 
 type Props = PublicWebinarRoomData & {
   scheduledStartAtIso: string;
+  /** Código do link de preview do painel, já conferido no servidor. */
+  previewCode?: string | null;
 };
 
-/** Sala pública sem cadastro: o LivePlayer grava presença anônima por navegador. */
+/**
+ * Sala pública sem cadastro: o LivePlayer grava presença anônima por navegador.
+ * Com `previewCode`, vira o preview do painel: aula liberada com controles, sem
+ * presença, chat, conversão nem pixels de marketing.
+ */
 export function PublicWebinarRoom({
   webinar,
   messages,
   offers,
   sales,
   scheduledStartAtIso,
+  previewCode,
 }: Props) {
+  const preview = Boolean(previewCode);
   return (
     <main className="min-h-full">
-      <WebinarTracking config={trackingConfigFor(webinar)} scope={webinar.id} />
+      {!preview && <WebinarTracking config={trackingConfigFor(webinar)} scope={webinar.id} />}
       <LivePlayer
         title={webinar.title}
         presenterName={webinar.presenter_name}
@@ -32,7 +40,13 @@ export function PublicWebinarRoom({
         language={webinar.language}
         webinarId={webinar.id}
         supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
-        videoUrl={resolveVideoUrl(webinar)}
+        videoHint={videoHint(webinar)}
+        videoAccess={
+          previewCode
+            ? { kind: "preview", slug: webinar.slug, code: previewCode }
+            : { kind: "room", webinarId: webinar.id, sessionStartIso: scheduledStartAtIso }
+        }
+        previewMode={preview}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={scheduledStartAtIso}
         timezone={webinar.timezone}

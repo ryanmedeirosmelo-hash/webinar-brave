@@ -9,6 +9,9 @@ import { phoneKey } from "@/lib/phone";
 import { getInvitedPhonesByDay } from "@/app/admin/disparos";
 import type { Webinar } from "@/types/db";
 import { ADMIN_TIMEZONE } from "@/lib/brand";
+import { newPreviewCode } from "@/lib/preview-code";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function slugify(input: string) {
   return input
@@ -349,7 +352,8 @@ export async function duplicateWebinar(formData: FormData) {
     slug = `${base}-${i}`;
   }
 
-  const rest = omit(w, ["id", "created_at", "slug", "title"] as const);
+  // `preview_code` fica de fora: a cópia recebe um código novo do default do banco.
+  const rest = omit(w, ["id", "created_at", "slug", "title", "preview_code"] as const);
   const { data: copy } = await supabase
     .from("webinars")
     .insert({ ...rest, slug, title: `${w.title} (cópia)`, status: "draft" })
@@ -852,6 +856,31 @@ export async function saveIntegrations(formData: FormData) {
 
   const to = String(f.get("__redirect") ?? "");
   if (to.startsWith("/admin")) redirect(to);
+}
+
+/**
+ * Troca o código do link de preview (/sala/<slug>?preview=<código>). O link
+ * antigo para de abrir a aula na hora — use quando ele vazar ou quando alguém
+ * que tinha acesso sair da equipe.
+ */
+export async function rotatePreviewCode(
+  _prev: DangerActionState,
+  formData: FormData
+): Promise<DangerActionState> {
+  await requireAdmin();
+  const id = String(formData.get("webinar_id") ?? "").trim();
+  if (!UUID_RE.test(id)) return { error: "Webinar inválido." };
+
+  const { data, error } = await supabaseAdmin()
+    .from("webinars")
+    .update({ preview_code: newPreviewCode() })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) return { error: "Não foi possível gerar um novo código. Tente de novo." };
+
+  revalidatePath(`/admin/webinars/${id}/integracoes`);
+  return { ok: true };
 }
 
 // ---------------- Vendas (notificações) ----------------
