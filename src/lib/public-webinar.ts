@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { nextSessionStart } from "@/lib/time";
+import { previewCodeMatches } from "@/lib/preview-code";
 import type {
   PublicWebinar,
   RoomChatMessage,
@@ -80,13 +81,30 @@ export async function getActiveSingleWebinarRoom(
 
 /**
  * Remove o que nunca pode chegar ao navegador antes de entregar o webinar a um
- * componente de cliente: `integrations` guarda tokens de CRM e URLs de webhook.
+ * componente de cliente: `integrations` guarda tokens de CRM e URLs de webhook;
+ * `preview_code` abre a aula a qualquer hora.
  */
 export function toPublicWebinar(webinar: Webinar): PublicWebinar {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { integrations, internal_name, ...publicFields } = webinar;
+  const { integrations, internal_name, preview_code, ...publicFields } = webinar;
   return publicFields;
 }
+
+/**
+ * Webinar do link de preview do painel. Vale para publicados e rascunhos (para
+ * revisar antes de publicar), nunca para arquivados. Código errado ou ausente
+ * devolve null — a página segue como sala normal, sem revelar que o slug existe.
+ */
+export const getPreviewWebinar = cache(async (slug: string, code: string): Promise<Webinar | null> => {
+  const { data, error } = await supabaseAdmin()
+    .from("webinars")
+    .select("*")
+    .eq("slug", slug)
+    .in("status", ["active", "draft"])
+    .maybeSingle<Webinar>();
+  if (error || !data) return null;
+  return previewCodeMatches(data.preview_code, code) ? data : null;
+});
 
 /**
  * O webinar único respeita sua data real. O fallback mantém a sala utilizável

@@ -27,7 +27,7 @@ logo, apresentador, vídeo, chat e ofertas vêm do banco e de variáveis de ambi
 **Painel admin (`/admin`)**
 - Wizard de 9 etapas por webinar: início, datas/recorrência, login/captura, vídeo,
   webinar, chat, vendas, audiência, integrações
-- Upload de vídeo e de imagens direto pro Supabase Storage
+- Upload de imagens direto pro Supabase Storage (o vídeo fica no Bunny, com link assinado)
 - Recorrência real (ex.: toda segunda e quinta, 19:15) e aulas avulsas
 - **Métricas por live**: plays, pico de audiência, quantos chegaram ao fim,
   curva de retenção minuto a minuto, cliques na oferta e compras aprovadas
@@ -116,7 +116,7 @@ Tudo isso é opcional e tem padrão sensato — ver [`.env.example`](.env.exampl
 
 1. Crie um projeto no Supabase Cloud e aplique as migrations
    (`supabase/migrations/` ou `deploy/cloud_migrations.sql`).
-2. Crie o bucket de vídeos e suba o MP4 pelo próprio painel.
+2. Suba o vídeo no Bunny Stream e cole o link na etapa Vídeo do painel (proteção do link: [`docs/video-protegido.md`](docs/video-protegido.md)).
 3. Publique na Vercel com as envs do `.env.example` preenchidas.
 4. Aponte o domínio (opcionalmente um para o painel e outro para os leads).
 

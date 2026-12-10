@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { RascunhoReal } from "./_RascunhoReal";
-import { resolveVideoUrl } from "@/lib/video-source";
+import { videoHint } from "@/lib/video-playback";
 import { getRoomContent, toPublicWebinar } from "@/lib/public-webinar";
 import { supportWhatsAppNumber } from "@/lib/whatsapp";
 import type { Webinar } from "@/types/db";
@@ -38,12 +38,10 @@ export default async function RascunhoPage({
 
   const { messages, offers, sales } = await getRoomContent(webinar.id);
 
-  const videoUrl = resolveVideoUrl(webinar);
-
   return (
     <RascunhoReal
       webinar={toPublicWebinar(webinar)}
-      videoUrl={videoUrl}
+      videoHint={videoHint(webinar)}
       supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
       messages={messages}
       offers={offers}
