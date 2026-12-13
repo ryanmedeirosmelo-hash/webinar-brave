@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { getAllChatMessages } from "@/lib/chat-messages";
 import { dateTimeLocalToUtcIso, nextSessionStart } from "@/lib/time";
 import { phoneKey } from "@/lib/phone";
 import { getInvitedPhonesByDay } from "@/app/admin/disparos";
@@ -340,6 +341,7 @@ export async function duplicateWebinar(formData: FormData) {
 
   const { data: w } = await supabase.from("webinars").select("*").eq("id", id).single();
   if (!w) throw new Error("Webinar não encontrado");
+  const messages = await getAllChatMessages(supabase, id);
 
   const base = `${w.slug}-copia`;
   let slug = base;
@@ -357,8 +359,13 @@ export async function duplicateWebinar(formData: FormData) {
     .single();
 
   if (copy) {
+    if (messages.length) {
+      const rows = messages.map((row) => ({ ...omit(row, ["id"] as const), webinar_id: copy.id }));
+      const { error } = await supabase.from("chat_messages").insert(rows);
+      if (error) throw new Error(`Falha ao copiar o chat: ${error.message}`);
+    }
     // copia filhos
-    for (const table of ["chat_messages", "offers", "sales_notifications"]) {
+    for (const table of ["offers", "sales_notifications"]) {
       const { data: rows } = await supabase.from(table).select("*").eq("webinar_id", id);
       if (rows?.length) {
         const cloned = rows.map((row) => ({ ...omit(row, ["id"] as const), webinar_id: copy.id }));
@@ -775,13 +782,19 @@ function hms(f: FormData, prefix: string) {
   return h * 3600 + m * 60 + s;
 }
 
+export type OfferSaveState = { error: string } | { saved: true } | undefined;
+
 // Etapa 5 — salva a oferta ÚNICA do webinar (cria se não existir).
-export async function saveOffer(formData: FormData) {
+export async function saveOffer(_previousState: OfferSaveState, formData: FormData): Promise<OfferSaveState> {
   await requireAdmin();
   const f = formData;
   const webinarId = String(f.get("webinar_id"));
   const txt = (k: string) => String(f.get(k) ?? "").trim();
+  if (!txt("title") || !txt("cta_label") || !txt("cta_url")) {
+    return { error: "Preencha o título, o texto do botão e o link da oferta." };
+  }
   const supabase = supabaseAdmin();
+  const signal = AbortSignal.timeout(12_000);
 
   const data = {
     webinar_id: webinarId,
@@ -797,29 +810,37 @@ export async function saveOffer(formData: FormData) {
     pitch_start_seconds: hms(f, "pitch"),
     show_at_seconds: hms(f, "show"),
     hide_at_seconds: hms(f, "hide") || null,
-    utm_passthrough: f.get("utm_passthrough") === "on",
+    ...(f.has("utm_passthrough") ? { utm_passthrough: f.get("utm_passthrough") === "on" } : {}),
     disabled: f.get("disabled") === "on",
     open_same_window: f.get("open_same_window") === "on",
     raffle_enabled: f.get("raffle_enabled") === "on",
   };
 
-  const { data: existing } = await supabase
+  const { data: existing, error: readError } = await supabase
     .from("offers")
     .select("id")
     .eq("webinar_id", webinarId)
     .order("show_at_seconds")
+    .order("id")
     .limit(1)
+    .abortSignal(signal)
     .maybeSingle();
 
-  if (existing) {
-    await supabase.from("offers").update(data).eq("id", existing.id);
-  } else {
-    await supabase.from("offers").insert(data);
+  const errorMessage = "Não foi possível confirmar o salvamento da oferta. Confira os dados e tente de novo.";
+  if (readError) {
+    console.error("Erro ao consultar oferta", webinarId, readError.code, readError.message);
+    return { error: errorMessage };
   }
 
-  revalidatePath(`/admin/webinars/${webinarId}/oferta`);
-  const to = txt("__redirect");
-  if (to.startsWith("/admin/webinars/")) redirect(to);
+  const write = existing
+    ? supabase.from("offers").update(data).eq("id", existing.id).eq("webinar_id", webinarId)
+    : supabase.from("offers").insert(data);
+  const { error: writeError } = await write.select("id").abortSignal(signal).single();
+  if (writeError) {
+    console.error("Erro ao salvar oferta", webinarId, writeError.code, writeError.message);
+    return { error: errorMessage };
+  }
+  return { saved: true };
 }
 
 // Etapa 9 — salva o mapa de integrações no webinar.

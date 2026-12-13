@@ -16,6 +16,8 @@ export const STEPS: { key: string; label: string; icon: IconName }[] = [
 
 export type StepKey = (typeof STEPS)[number]["key"];
 
+export const OFFER_FORM_ID = "webinar-offer-form";
+
 // estilos compartilhados dos formulários das etapas
 export const input =
   "w-full rounded-lg bg-slate-900 border border-slate-700/80 px-3.5 py-2.5 text-white placeholder-slate-500 text-sm transition focus:border-[#cbad78]/70 focus:ring-2 focus:ring-[#cbad78]/25 focus:outline-none hover:border-slate-600";
