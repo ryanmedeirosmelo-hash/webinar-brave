@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { STEPS } from "./_steps";
+import { OFFER_FORM_ID, STEPS } from "./_steps";
 import { Icon } from "@/components/Icon";
 
 export function Stepper({ webinarId }: { webinarId: string }) {
@@ -17,12 +17,9 @@ export function Stepper({ webinarId }: { webinarId: string }) {
       {STEPS.map((step, i) => {
         const active = i === activeIdx;
         const done = i < activeIdx;
-        return (
-          <Link
-            key={step.key}
-            href={`/admin/webinars/${webinarId}/${step.key}`}
-            className="group relative flex flex-1 min-w-0 flex-col items-center gap-1.5 px-1"
-          >
+        const className = "group relative flex flex-1 min-w-0 flex-col items-center gap-1.5 px-1";
+        const content = (
+          <>
             <span
               className={`transition ${
                 active
@@ -73,6 +70,18 @@ export function Stepper({ webinarId }: { webinarId: string }) {
             >
               {done ? "✓" : i + 1}
             </span>
+          </>
+        );
+        if (STEPS[activeIdx].key === "oferta" && step.key === "chat") {
+          return (
+            <button key={step.key} type="submit" form={OFFER_FORM_ID} className={`${className} cursor-pointer`}>
+              {content}
+            </button>
+          );
+        }
+        return (
+          <Link key={step.key} href={`/admin/webinars/${webinarId}/${step.key}`} className={className}>
+            {content}
           </Link>
         );
       })}

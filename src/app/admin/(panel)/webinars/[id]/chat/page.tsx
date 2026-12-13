@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { listChatMessages } from "@/lib/chat-messages";
 import {
   addChatMessage,
   deleteChatMessage,
@@ -8,12 +9,13 @@ import {
   clearChat,
 } from "@/app/admin/actions";
 import { input, label, card, saveBtn } from "../_steps";
-import type { ChatMessage } from "@/types/db";
 import { ChatImportForm } from "./ChatImportForm";
 import { toggleChatCapture, importCapturedChat } from "@/app/admin/chat-capture";
 import { ConfirmAction } from "@/components/ConfirmAction";
 
 export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 100;
 
 function hhmmss(total: number) {
   const h = String(Math.floor(total / 3600)).padStart(2, "0");
@@ -24,23 +26,32 @@ function hhmmss(total: number) {
 
 export default async function StepChat({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ chatPage?: string }>;
 }) {
-  const { id } = await params;
+  const [{ id }, { chatPage }] = await Promise.all([params, searchParams]);
+  const chatPath = `/admin/webinars/${id}/chat`;
+  const requestedPage = Number(chatPage ?? 1);
+  const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 1_000_000
+    ? requestedPage
+    : 1;
+  const from = (page - 1) * PAGE_SIZE;
   const supabase = supabaseAdmin();
   const { data: wb } = await supabase.from("webinars").select("id, chat_capture_enabled, timezone").eq("id", id).single();
   if (!wb) notFound();
 
-  const { data: captured, error: captureError } = await supabase.from("captured_chat_messages").select("id, author_name, message, at_seconds, session_start, imported_at")
-    .eq("webinar_id", id).gt("created_at", new Date(Date.now() - 7 * 86400000).toISOString()).order("created_at", { ascending: false }).limit(500);
-
-  const { data: chat } = await supabase
-    .from("chat_messages")
-    .select("*")
-    .eq("webinar_id", id)
-    .order("at_seconds");
-  const messages = (chat ?? []) as ChatMessage[];
+  const [{ data: captured, error: captureError }, { data: chat, count, error: chatError }] = await Promise.all([
+    supabase.from("captured_chat_messages").select("id, author_name, message, at_seconds, session_start, imported_at")
+      .eq("webinar_id", id).gt("created_at", new Date(Date.now() - 7 * 86400000).toISOString()).order("created_at", { ascending: false }).limit(500),
+    listChatMessages(supabase, id, from, PAGE_SIZE, true),
+  ]);
+  const messages = chat ?? [];
+  const total = count ?? 0;
+  if (page > 1 && (chatError?.code === "PGRST103" || (!chatError && messages.length === 0))) {
+    redirect(chatPath);
+  }
 
   return (
     <div className="grid lg:grid-cols-2 gap-6 items-start">
@@ -128,8 +139,8 @@ export default async function StepChat({
       {/* Prévia */}
       <div className={card}>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold text-white">Prévia do chat ({messages.length})</h2>
-          {messages.length > 0 && (
+          <h2 className="font-semibold text-white">Prévia do chat{!chatError && ` (${total.toLocaleString("pt-BR")})`}</h2>
+          {total > 0 && (
             <ConfirmAction
               action={clearChat}
               fields={{ webinar_id: id }}
@@ -138,7 +149,7 @@ export default async function StepChat({
               title="Excluir todo o chat?"
               description={
                 <p>
-                  As {messages.length} mensagens deste webinar serão apagadas. Para recuperar, será preciso
+                  As {total.toLocaleString("pt-BR")} mensagens deste webinar serão apagadas. Para recuperar, será preciso
                   importar a planilha de novo.
                 </p>
               }
@@ -159,8 +170,20 @@ export default async function StepChat({
               </form>
             </li>
           ))}
-          {messages.length === 0 && <li className="text-sm text-slate-500">Sem mensagens ainda.</li>}
+          {chatError && <li role="alert" className="text-sm text-red-300">Não foi possível carregar a prévia do chat. Atualize a página para tentar de novo.</li>}
+          {!chatError && messages.length === 0 && <li className="text-sm text-slate-500">Sem mensagens ainda.</li>}
         </ul>
+        {!chatError && total > PAGE_SIZE && (
+          <nav aria-label="Páginas da prévia do chat" className="mt-4 flex items-center justify-between gap-2 text-sm">
+            {page > 1 ? (
+              <Link className="text-[#cbad78] hover:underline" href={page === 2 ? chatPath : `${chatPath}?chatPage=${page - 1}`}>‹ Anterior</Link>
+            ) : <span />}
+            <span className="text-slate-400">{from + 1}–{from + messages.length} de {total.toLocaleString("pt-BR")}</span>
+            {from + messages.length < total ? (
+              <Link className="text-[#cbad78] hover:underline" href={`${chatPath}?chatPage=${page + 1}`}>Próxima ›</Link>
+            ) : <span />}
+          </nav>
+        )}
       </div>
     </div>
   );

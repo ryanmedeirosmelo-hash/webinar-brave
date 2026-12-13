@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { getAllChatMessages } from "@/lib/chat-messages";
 import { nextSessionStart } from "@/lib/time";
 import type {
   PublicWebinar,
@@ -10,7 +11,6 @@ import type {
 } from "@/types/db";
 
 /** Só os campos que o chat, a oferta e as notificações de venda exibem. */
-const CHAT_COLUMNS = "id, at_seconds, author_name, message, from_previous_session";
 export const OFFER_COLUMNS =
   "id, title, body, cta_label, cta_url, show_at_seconds, hide_at_seconds, image_url, image_desktop_url, original_price, offer_price, price_original_text, price_offer_text, disabled, open_same_window";
 const SALE_COLUMNS = "id, at_seconds, buyer_name, buyer_city, product_label";
@@ -41,13 +41,8 @@ export const getActiveSingleWebinar = cache(async (slug: string): Promise<Webina
 /** Chat, ofertas e vendas da sala — o roteiro que o player segue no tempo. */
 export async function getRoomContent(webinarId: string): Promise<RoomContent> {
   const supabase = supabaseAdmin();
-  const [{ data: messages }, { data: offers }, { data: sales }] = await Promise.all([
-    supabase
-      .from("chat_messages")
-      .select(CHAT_COLUMNS)
-      .eq("webinar_id", webinarId)
-      .order("at_seconds", { ascending: true })
-      .returns<RoomChatMessage[]>(),
+  const [messages, { data: offers }, { data: sales }] = await Promise.all([
+    getAllChatMessages(supabase, webinarId),
     supabase
       .from("offers")
       .select(OFFER_COLUMNS)
@@ -63,7 +58,7 @@ export async function getRoomContent(webinarId: string): Promise<RoomContent> {
   ]);
 
   return {
-    messages: messages ?? [],
+    messages,
     offers: offers ?? [],
     sales: sales ?? [],
   };
