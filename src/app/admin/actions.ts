@@ -785,7 +785,7 @@ function hms(f: FormData, prefix: string) {
 export type OfferSaveState = { error: string } | { saved: true } | undefined;
 
 // Etapa 5 — salva a oferta ÚNICA do webinar (cria se não existir).
-export async function saveOffer(_previousState: OfferSaveState, formData: FormData): Promise<OfferSaveState> {
+export async function saveOffer(formData: FormData): Promise<OfferSaveState> {
   await requireAdmin();
   const f = formData;
   const webinarId = String(f.get("webinar_id"));
