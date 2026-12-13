@@ -2,11 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import { OFFER_FORM_ID, STEPS } from "./_steps";
 import { Icon } from "@/components/Icon";
 
+const subscribe = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
+
 export function Stepper({ webinarId }: { webinarId: string }) {
   const pathname = usePathname();
+  const ready = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
   const activeIdx = Math.max(
     0,
     STEPS.findIndex((s) => pathname.endsWith(`/${s.key}`))
@@ -74,7 +80,7 @@ export function Stepper({ webinarId }: { webinarId: string }) {
         );
         if (STEPS[activeIdx].key === "oferta" && step.key === "chat") {
           return (
-            <button key={step.key} type="submit" form={OFFER_FORM_ID} className={`${className} cursor-pointer`}>
+            <button key={step.key} type="submit" form={OFFER_FORM_ID} disabled={!ready} className={`${className} cursor-pointer`}>
               {content}
             </button>
           );

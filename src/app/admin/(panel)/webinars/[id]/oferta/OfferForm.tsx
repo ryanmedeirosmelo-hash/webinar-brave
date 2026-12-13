@@ -1,8 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, type ReactNode } from "react";
-import { saveOffer } from "@/app/admin/actions";
+import { useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { saveOffer, type OfferSaveState } from "@/app/admin/actions";
 import { OFFER_FORM_ID, saveBtn } from "../_steps";
+
+const subscribe = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 
 export function OfferForm({
   webinarId,
@@ -13,7 +17,9 @@ export function OfferForm({
   children: ReactNode;
   preview: ReactNode;
 }) {
-  const [state, save, pending] = useActionState(saveOffer, undefined);
+  const ready = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
+  const [state, setState] = useState<OfferSaveState>();
+  const [pending, startTransition] = useTransition();
   const saved = state && "saved" in state;
 
   useEffect(() => {
@@ -23,13 +29,20 @@ export function OfferForm({
   return (
     <form
       id={OFFER_FORM_ID}
-      action={save}
+      method="post"
       onSubmit={(event) => {
         // Keep unsaved input values when the action returns a recoverable error.
         event.preventDefault();
         if (pending || saved) return;
         const data = new FormData(event.currentTarget);
-        startTransition(() => save(data));
+        startTransition(async () => {
+          try {
+            setState(await saveOffer(data));
+          } catch (error) {
+            console.error("Falha ao enviar o formulário da oferta", error);
+            setState({ error: "Não foi possível confirmar o salvamento da oferta. Tente de novo." });
+          }
+        });
       }}
       aria-busy={pending || undefined}
       className="grid lg:grid-cols-[1fr_360px] gap-6 items-start"
@@ -39,7 +52,7 @@ export function OfferForm({
         {children}
         <div className="flex flex-wrap items-center justify-end gap-3">
           {state && "error" in state && <p role="alert" className="text-sm text-red-300">{state.error}</p>}
-          <button type="submit" disabled={pending || saved} className={`${saveBtn} disabled:opacity-70`}>
+          <button type="submit" disabled={!ready || pending || saved} className={`${saveBtn} disabled:opacity-70`}>
             {pending ? "Salvando…" : saved ? "Oferta salva. Abrindo o chat…" : "Salvar e continuar ›"}
           </button>
         </div>
