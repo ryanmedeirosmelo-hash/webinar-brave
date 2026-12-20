@@ -7,6 +7,8 @@ import {
   recordHeartbeat,
   recordAnonHeartbeat,
 } from "@/app/actions/heartbeat";
+import { getVideoUrl } from "@/app/actions/video";
+import type { VideoAccess, VideoHint } from "@/lib/video-access";
 import { SimulatedChat } from "./SimulatedChat";
 import { findVisibleOffer, TimedOffer } from "./TimedOffer";
 import { SupportBox } from "./SupportBox";
@@ -38,7 +40,10 @@ type Props = {
   accentColor?: string | null;
   /** Idioma dos textos fixos da experiência pública. */
   language?: string | null;
-  videoUrl: string;
+  /** O que se sabe do vídeo antes de recebê-lo — nunca a URL. */
+  videoHint: VideoHint;
+  /** Credencial com que o player pede o vídeo ao servidor quando a aula começa. */
+  videoAccess: VideoAccess;
   durationSeconds: number;
   scheduledStartAtIso: string;
   /** Fuso do webinar — define até que horas a oferta continua na tela de
@@ -69,7 +74,8 @@ type Props = {
   /** Página final própria do webinar, exibida quando a transmissão termina. */
   thankYouPath?: string | null;
   /** Modo admin/teste: libera controles nativos (velocidade, seek) e desliga
-   *  a sincronia por relógio. Acionado por ?preview=1 no link. */
+   *  a sincronia por relógio. Só pelo link de preview do painel
+   *  (/sala/<slug>?preview=<código>), conferido no servidor. */
   previewMode?: boolean;
   /** Revisão local: sem heartbeat, trava de replay ou tracking de oferta. */
   draftMode?: boolean;
@@ -162,20 +168,16 @@ function isSafariBrowser() {
   );
 }
 
-/** Origem de onde o vídeo será baixado. O upload próprio (`/v/<id>`)
- *  redireciona para o Storage do Supabase, então é lá que vale aquecer. */
-function videoOrigin(url: string): string | null {
-  try {
-    if (url.startsWith("/v/")) {
-      const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      return supabase ? new URL(supabase).origin : null;
-    }
-    const origin = new URL(url, window.location.href).origin;
-    return origin === window.location.origin ? null : origin;
-  } catch {
-    return null;
-  }
-}
+/** Antecedência com que o player pede o link do vídeo ao servidor. O servidor
+ *  aceita até 120s antes do início; a diferença cobre relógio adiantado. */
+const VIDEO_REQUEST_BEFORE_SECONDS = PRELOAD_BEFORE_SECONDS;
+
+/** Tentativas de pedir o vídeo antes de mostrar o aviso com "tentar de novo". */
+const VIDEO_REQUEST_ATTEMPTS = 6;
+
+/** Na contagem, cada sala espera um tempo aleatório até este teto antes de
+ *  pedir o link: evita que a turma inteira bata no servidor no mesmo segundo. */
+const VIDEO_REQUEST_JITTER_MS = 15_000;
 
 /** Tempo parado até a barra de volume/tela cheia sumir de novo. */
 const CONTROLS_IDLE_MS = 2800;
@@ -222,7 +224,8 @@ export function LivePlayer({
   logoUrl,
   accentColor,
   language,
-  videoUrl,
+  videoHint,
+  videoAccess,
   durationSeconds,
   scheduledStartAtIso,
   timezone,
@@ -301,6 +304,12 @@ export function LivePlayer({
   const [hasPlayed, setHasPlayed] = useState(false);
   /** O aviso de conexão já esperou o bastante (ou o autoplay foi recusado). */
   const [connectGaveUp, setConnectGaveUp] = useState(false);
+  /** Link assinado que o servidor entrega quando a aula começa (nunca no HTML). */
+  const [videoUrl, setVideoUrl] = useState("");
+  /** O servidor não entregou o vídeo depois das tentativas automáticas. */
+  const [videoFailed, setVideoFailed] = useState(false);
+  /** Incrementado pelo botão "tentar de novo" para refazer o pedido. */
+  const [videoRetry, setVideoRetry] = useState(0);
   // A oferta assume este mesmo espaço quando é liberada. Quem quiser continuar
   // acompanhando as mensagens pode voltar ao chat sem sair da aula.
   const [sidePanelTab, setSidePanelTab] = useState<SidePanelTab>("chat");
@@ -814,22 +823,71 @@ export function LivePlayer({
   // Último minuto da contagem: já carrega o hls.js; nos segundos finais abre a
   // conexão com o servidor do vídeo — a aula começa sem a espera de rede no 0:00.
   const preloadWindow =
-    phase === "before" && scheduledElapsed >= -PRELOAD_BEFORE_SECONDS && Boolean(videoUrl);
+    phase === "before" && scheduledElapsed >= -PRELOAD_BEFORE_SECONDS && videoHint.available;
   const preconnectWindow = preloadWindow && scheduledElapsed >= -PRECONNECT_BEFORE_SECONDS;
   useEffect(() => {
-    if (preloadWindow && isHlsUrl(videoUrl) && !isSafariBrowser()) import("hls.js").catch(() => {});
-  }, [preloadWindow, videoUrl]);
+    if (preloadWindow && videoHint.hls && !isSafariBrowser()) import("hls.js").catch(() => {});
+  }, [preloadWindow, videoHint.hls]);
   useEffect(() => {
     if (!preconnectWindow) return;
-    const origin = videoOrigin(videoUrl);
+    const origin = videoHint.origin;
     // O link fica no documento: a conexão é usada logo em seguida pelo vídeo.
-    if (origin && !document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+    if (
+      origin &&
+      origin !== window.location.origin &&
+      !document.querySelector(`link[rel="preconnect"][href="${origin}"]`)
+    ) {
       const link = document.createElement("link");
       link.rel = "preconnect";
       link.href = origin;
       document.head.appendChild(link);
     }
-  }, [preconnectWindow, videoUrl]);
+  }, [preconnectWindow, videoHint.origin]);
+
+  // O link do vídeo só chega quando a aula está para começar: o servidor confere
+  // o acesso e o horário e devolve um link assinado que vence após a sessão.
+  // Recusa ("ainda não começou" com relógio adiantado, rede caindo) tenta de
+  // novo sozinho; depois das tentativas, a sala oferece "tentar de novo".
+  const wantsVideo =
+    videoHint.available &&
+    (phase === "live" || (phase === "before" && scheduledElapsed >= -VIDEO_REQUEST_BEFORE_SECONDS));
+  const videoAccessKey = JSON.stringify(videoAccess);
+  useEffect(() => {
+    if (!wantsVideo || videoUrl) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+
+    const retry = () => {
+      attempt += 1;
+      if (attempt >= VIDEO_REQUEST_ATTEMPTS) {
+        // Na contagem não há o que mostrar: a virada para "ao vivo" refaz o pedido.
+        if (phase === "live") setVideoFailed(true);
+        return;
+      }
+      timer = setTimeout(request, Math.min(15_000, 2_000 * attempt));
+    };
+    const request = () => {
+      getVideoUrl(JSON.parse(videoAccessKey) as VideoAccess).then(
+        (result) => {
+          if (cancelled) return;
+          if (!result.ok) return retry();
+          setVideoUrl(result.url);
+          setVideoFailed(false);
+        },
+        () => {
+          if (!cancelled) retry();
+        }
+      );
+    };
+
+    if (phase === "live") request();
+    else timer = setTimeout(request, Math.random() * VIDEO_REQUEST_JITTER_MS);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [wantsVideo, videoUrl, videoAccessKey, phase, videoRetry]);
 
   // Teto do aviso de conexão a partir da entrada na fase ao vivo.
   useEffect(() => {
@@ -1033,6 +1091,7 @@ export function LivePlayer({
   // "Conectando" até o vídeo tocar de fato (com mínimo no início da aula e um
   // teto): quem tem rede rápida não espera à toa, quem tem rede lenta não vê
   // tela preta. O vídeo carrega por trás e é revelado quando o aviso sai.
+  const hasVideo = videoHint.available;
   const connecting =
     !previewMode &&
     (elapsed < CONNECTING_MIN_SECONDS || (!hasPlayed && !connectGaveUp));
@@ -1095,7 +1154,7 @@ export function LivePlayer({
               setPhase("ended");
             }}
           />
-          {!videoUrl && (
+          {!hasVideo && (
             <div className="absolute inset-0 grid place-items-center px-6 text-center">
               <div className="space-y-2">
                 <p className="text-[34px]">🎬</p>
@@ -1109,8 +1168,31 @@ export function LivePlayer({
             </div>
           )}
 
+          {/* O servidor não entregou o vídeo depois das tentativas automáticas. */}
+          {hasVideo && videoFailed && !videoUrl && (
+            <div className="absolute inset-0 z-40 grid place-items-center bg-black px-6 text-center">
+              <div className="space-y-4">
+                <p className="text-[16px] font-medium text-white">
+                  {locale === "es"
+                    ? "No pudimos conectar con la transmisión."
+                    : "Não conseguimos conectar à transmissão."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoFailed(false);
+                    setVideoRetry((n) => n + 1);
+                  }}
+                  className="rounded-full bg-white px-6 py-3 text-[15px] font-bold text-[#0f0f0f] shadow-2xl"
+                >
+                  {locale === "es" ? "Intentar de nuevo" : "Tentar de novo"}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Selo "AO VIVO" dentro da box — reforça a sensação de transmissão */}
-          {videoUrl && !connecting && !previewMode && (
+          {hasVideo && !connecting && !previewMode && (
             <div className="pointer-events-none absolute left-3 top-3 z-30 flex items-center gap-2">
               <HwLiveBadge language={language} />
               {audience.enabled && (
@@ -1122,7 +1204,7 @@ export function LivePlayer({
           )}
 
           {/* Selo de PREVIEW (modo admin/teste) */}
-          {videoUrl && previewMode && (
+          {hasVideo && previewMode && (
             <div className="pointer-events-none absolute left-3 top-3 z-30">
               <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-[#0f0f0f]">
                 ⚙ Preview
@@ -1131,7 +1213,7 @@ export function LivePlayer({
           )}
 
           {/* "Conectando" no início — revela o vídeo suavemente */}
-          {videoUrl && connecting && (
+          {hasVideo && connecting && (
             <div className="absolute inset-0 z-20 grid place-items-center bg-black px-6 text-center">
               <div className="space-y-4">
                 <HwLiveBadge language={language} />
@@ -1154,7 +1236,7 @@ export function LivePlayer({
             </div>
           )}
 
-          {videoUrl && !connecting && muted && !previewMode && (
+          {hasVideo && !connecting && muted && !previewMode && (
             <button
               onClick={() => {
                 setPlayerVolume(volume || 0.7);
@@ -1171,7 +1253,7 @@ export function LivePlayer({
           {/* Reprodução travada: o overlay de áudio já cobre o caso do vídeo
               mudo, então este só aparece para quem já liberou o som. Ao voltar,
               a aula pega o ponto da turma — não o ponto onde travou. */}
-          {videoUrl && !connecting && !previewMode && paused && !muted && (
+          {hasVideo && !connecting && !previewMode && paused && !muted && (
             <button
               onClick={() => {
                 const video = videoRef.current;
@@ -1190,7 +1272,7 @@ export function LivePlayer({
             </button>
           )}
 
-          {videoUrl && !previewMode && (
+          {hasVideo && !previewMode && (
             <div
               className={`absolute bottom-3 right-3 z-20 flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/65 p-1.5 text-white shadow-lg backdrop-blur-md transition-opacity duration-200 ${
                 controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"

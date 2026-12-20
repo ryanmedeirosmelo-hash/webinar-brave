@@ -3,9 +3,10 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { updateWebinar } from "@/app/admin/actions";
 import { formatDuration } from "@/lib/time";
-import { VideoUploader } from "@/components/VideoUploader";
 import { VideoPreview } from "@/components/VideoPreview";
 import { resolveVideoSource } from "@/lib/video-source";
+import { playbackUrlFromNow } from "@/lib/video-playback";
+import { PREVIEW_MIN_SECONDS } from "@/lib/video-window";
 import { input, label, card, saveBtn } from "../_steps";
 import { Toggle } from "../_fields";
 import type { Webinar } from "@/types/db";
@@ -28,6 +29,9 @@ export default async function StepVideo({
   if (!w) notFound();
 
   const source = resolveVideoSource(w);
+  // O teste do painel usa o mesmo link assinado que a aula usaria (2h de validade):
+  // com a proteção ligada no Bunny, o link cru deixaria de tocar aqui.
+  const previewSrc = playbackUrlFromNow(w, PREVIEW_MIN_SECONDS) ?? "";
 
   return (
     <div className="grid lg:grid-cols-[1fr_420px] gap-6 items-start">
@@ -36,18 +40,10 @@ export default async function StepVideo({
         <input type="hidden" name="video_present" value="1" />
         <input type="hidden" name="__redirect" value={`/admin/webinars/${w.id}/oferta`} />
 
-        {/* Upload próprio */}
+        {/* Provedores externos. O upload próprio foi removido: os vídeos ficam
+            no provedor (Bunny), que entrega com link assinado e preso ao horário. */}
         <div>
-          <label className="flex items-center gap-2 text-sm font-medium text-white mb-2">
-            <input type="radio" name="video_provider" value="upload" defaultChecked={w.video_provider === "upload"} />
-            Escolha aqui o vídeo do seu webinar
-          </label>
-          <VideoUploader webinarId={w.id} hasVideo={!!w.video_path} />
-        </div>
-
-        {/* Provedores externos */}
-        <div className="border-t border-slate-800 pt-5">
-          <p className="text-sm font-medium text-white mb-3">Ou escolha um vídeo de um provedor</p>
+          <p className="text-sm font-medium text-white mb-3">Escolha o provedor do vídeo</p>
           <div className="grid grid-cols-3 gap-2">
             {PROVIDERS.map((p) => (
               <label
@@ -78,8 +74,7 @@ export default async function StepVideo({
               className={input}
             />
             <p className="mt-1 text-xs text-slate-500">
-              Obrigatório para provedores externos — define quando a transmissão simulada termina.
-              O upload próprio detecta sozinho.
+              Obrigatório — define quando a transmissão simulada termina.
             </p>
           </div>
         </div>
@@ -103,7 +98,7 @@ export default async function StepVideo({
       {/* Prévia */}
       <aside className="lg:sticky lg:top-4">
         <p className="text-xs text-slate-500 mb-2">Prévia</p>
-        <VideoPreview src={source.url} problem={source.problem} />
+        <VideoPreview src={previewSrc} problem={source.problem} />
       </aside>
     </div>
   );

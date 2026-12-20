@@ -28,6 +28,7 @@ import {
   REGISTRATION_LEAD_MS,
 } from "@/lib/time";
 import type { PublicWebinar, RoomChatMessage, RoomOffer, RoomSale } from "@/types/db";
+import type { VideoHint } from "@/lib/video-access";
 import { FREE_ENTRY_DATES, FREE_ENTRY_SLUGS, PRE_COUNTDOWN_SLUGS } from "@/lib/brand";
 import { publicLocaleFor } from "@/lib/public-locale";
 
@@ -40,7 +41,8 @@ type Props = {
   draftView?: DraftView;
   /** Sem `integrations`: este componente roda no navegador do lead. */
   webinar: PublicWebinar;
-  videoUrl: string;
+  /** O que se sabe do vídeo antes de recebê-lo; a URL vem do servidor na hora da aula. */
+  videoHint: VideoHint;
   /** WhatsApp de suporte já resolvido no servidor a partir das integrações. */
   supportWhatsapp?: string | null;
   /** Pixels/GTM ligados neste webinar — recebem o evento de Lead. */
@@ -127,7 +129,7 @@ function fmtWhen(ms: number, tz: string, language?: string | null): string {
 
 export function RegisterGate({
   webinar,
-  videoUrl,
+  videoHint,
   supportWhatsapp,
   leadTargets,
   whatsappGroupUrl,
@@ -355,7 +357,8 @@ export function RegisterGate({
         supportWhatsapp={supportWhatsapp}
         language={webinar.language}
         thankYouPath={`/obrigado/${webinar.slug}`}
-        videoUrl={videoUrl}
+        videoHint={videoHint}
+        videoAccess={{ kind: "registration", token: session.token }}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={session.iso}
         timezone={tz}
@@ -438,7 +441,8 @@ export function RegisterGate({
         brandName={brandName}
         logoUrl={webinar.logo_url}
         webinarId={webinar.id}
-        videoUrl={videoUrl}
+        videoHint={videoHint}
+        videoAccess={{ kind: "draft", webinarId: webinar.id }}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={draftStart}
         timezone={tz}
@@ -496,7 +500,12 @@ export function RegisterGate({
           supportWhatsapp={supportWhatsapp}
           language={webinar.language}
           thankYouPath={`/obrigado/${webinar.slug}`}
-          videoUrl={videoUrl}
+          videoHint={videoHint}
+          videoAccess={
+            token
+              ? { kind: "registration", token }
+              : { kind: "room", webinarId: webinar.id, sessionStartIso: startIso }
+          }
           durationSeconds={webinar.duration_seconds}
           scheduledStartAtIso={startIso}
           timezone={tz}

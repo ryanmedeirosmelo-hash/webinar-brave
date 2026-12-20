@@ -199,6 +199,39 @@ export function nextSessionStart(w: SessionShape, nowMs = Date.now()): Date {
 }
 
 /**
+ * `startMs` é o início de uma sessão real deste webinar? Mesmas regras de
+ * `nextSessionStart`: com horários configurados (lista + hora do `start_at`),
+ * vale só um desses horários num dia permitido pela recorrência semanal; sem
+ * horário, vale o múltiplo do intervalo just-in-time.
+ *
+ * O servidor usa isto para confiar no início de sessão que a sala pública
+ * informa: sem a checagem, bastaria dizer "minha aula começou agora" para
+ * receber o vídeo a qualquer hora.
+ */
+export function isSessionStart(w: SessionShape, startMs: number): boolean {
+  if (!Number.isFinite(startMs) || startMs % 60_000 !== 0) return false;
+  const tz = w.timezone;
+  const { date, time } = zonedParts(startMs, tz);
+  // Descarta horários inexistentes/ambíguos na virada do horário de verão.
+  if (buildScheduledStartAt(date, time, tz).getTime() !== startMs) return false;
+
+  const times = sessionTimesOf(w);
+  if (times.size > 0) {
+    const weeklyDays = weeklyDaysOf(w);
+    if (weeklyDays && !weeklyDays.has(isoWeekday(date))) return false;
+    return times.has(time);
+  }
+
+  const interval = Math.max(1, Math.floor(w.jit_interval_minutes || 15));
+  const [h, m] = time.split(":").map(Number);
+  if ((h * 60 + m) % interval === 0) return true;
+  // Intervalo que não divide o dia (ex.: 50 min): o primeiro horário depois da
+  // meia-noite vem da sequência do dia anterior, como `nextSessionStart` faz.
+  const midnight = buildScheduledStartAt(date, "00:00", tz).getTime();
+  return nextSessionStart(w, midnight - 1).getTime() === startMs;
+}
+
+/**
  * Início da última sessão de HOJE que JÁ ENCERROU (fuso do webinar), ou null se
  * hoje não é dia de aula / a aula de hoje ainda não acabou. Espelho de
  * `nextSessionStart` (mesmos horários, mesmo filtro de dia) — usado pra saber

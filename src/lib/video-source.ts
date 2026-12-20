@@ -18,7 +18,6 @@
 export type VideoFields = {
   id: string;
   video_url: string;
-  video_path: string | null;
   video_provider: string;
   video_external_url: string | null;
 };
@@ -73,6 +72,19 @@ function bunnyCdnHostname(libraryId: string): string | null {
     }
   }
   return fallback;
+}
+
+/** Todos os hostnames de CDN listados em `BUNNY_CDN_HOSTNAME` (domínios próprios inclusos). */
+export function configuredBunnyHosts(): string[] {
+  const raw = process.env.BUNNY_CDN_HOSTNAME?.trim();
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((entry) => {
+      const parts = entry.split("=").map((s) => s.trim());
+      return (parts[1] || parts[0]).replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase();
+    })
+    .filter(Boolean);
 }
 
 function bunnySource(raw: string): VideoSource {
@@ -145,14 +157,14 @@ function iframeOnlySource(provider: string, raw: string): VideoSource {
   return fail(
     `${nome} entrega só player em iframe, e a aula precisa controlar o vídeo ` +
       "(travar o tempo, bloquear pause/avanço) — o que só dá com arquivo MP4 ou playlist .m3u8. " +
-      "Use Bunny, Cloudflare Stream, um MP4 direto ou o upload próprio."
+      "Use Bunny, Cloudflare Stream ou um MP4 direto."
   );
 }
 
 /** Fonte de vídeo do webinar, já traduzida para algo que o player toca. */
 export function resolveVideoSource(w: VideoFields): VideoSource {
-  if (w.video_path) return ok(`/v/${w.id}`);
-
+  // O upload próprio (bucket + rota /v/<id>) foi removido: a rota entregava o
+  // vídeo a quem soubesse o id do webinar, sem conferir horário nem acesso.
   const external = w.video_external_url?.trim();
   if (w.video_provider === "upload" || !external) return ok(w.video_url ?? "");
 
@@ -166,9 +178,4 @@ export function resolveVideoSource(w: VideoFields): VideoSource {
     default:
       return iframeOnlySource(w.video_provider, external);
   }
-}
-
-/** Atalho para as páginas que só precisam da URL. */
-export function resolveVideoUrl(w: VideoFields): string {
-  return resolveVideoSource(w).url;
 }

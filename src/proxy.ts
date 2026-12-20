@@ -69,6 +69,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Roda em todas as rotas (pra pegar o apex em `/`), exceto assets, API e mídia.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|img/|v/).*)"],
+  // Roda em todas as rotas (pra pegar o apex em `/`), exceto assets, API e imagens.
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|img/).*)"],
 };
