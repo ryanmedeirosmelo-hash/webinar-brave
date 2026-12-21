@@ -50,7 +50,7 @@ export function ChristmasSessionPicker({
   const immediate = selected === "immediate";
   const expired = !immediate && !selectedSlot;
   const current = now || initialNow;
-  const selectedStart = selectedSlot?.startMs ?? current + 60_000;
+  const selectedStart = selectedSlot?.startMs ?? current + 27_000;
   const isToday = zonedParts(selectedStart, localTimezone).date === zonedParts(current, localTimezone).date;
   const selectedLabel = expired
     ? "Elige otro horario"
