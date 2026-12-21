@@ -301,7 +301,7 @@ export async function createRegistration(
     const selected = formData.get("scheduledSession");
     const now = Date.now();
     if (selected === "immediate") {
-      scheduledStartAt = new Date(now + 60_000);
+      scheduledStartAt = new Date(now + 27_000);
     } else {
       const slot = nextDailySessions(webinar.available_times ?? [], webinar.timezone, now)
         .find(({ startMs }) => String(startMs) === selected);
