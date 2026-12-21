@@ -8,7 +8,7 @@ export function ChristmasCapture({ signup }: { signup: ReactNode }) {
       <article className={styles.card}>
         <header className={styles.hero}>
           <p className={styles.kicker}>Clase online gratuita</p>
-          <h1>Especial de <em>Navidad</em></h1>
+          <h1>Clase especial de <em>Navidad</em></h1>
           <figure className={styles.portrait}>
             <Image
               src="/img-captura/navidad-guilherme.webp"
@@ -20,10 +20,10 @@ export function ChristmasCapture({ signup }: { signup: ReactNode }) {
             />
             <figcaption>Guilherme Moscat</figcaption>
           </figure>
-          <p className={styles.intro}>Conoce el Protocolo Natural para el Desbloqueo Metabólico en esta clase con Guilherme Moscat.</p>
+          <p className={styles.intro}>Te invito a mi clase especial, donde te enseñaré el Protocolo Natural para el Desbloqueo Metabólico.</p>
         </header>
         <section className={styles.registration} aria-labelledby="navidad-reserva">
-          <h2 id="navidad-reserva">Accede a la clase</h2>
+          <h2 id="navidad-reserva">Quiero acceder a la clase</h2>
           {signup}
         </section>
       </article>
