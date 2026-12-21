@@ -1,0 +1,243 @@
+.page {
+  --cap-ink: #281618;
+  --cap-muted: #64464a;
+  --cap-line: #e5c6c8;
+  --cap-placeholder: #79676a;
+  min-height: 100svh;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(14px, 4vw, 60px);
+  color: var(--cap-ink);
+  background:
+    radial-gradient(ellipse at 14% 4%, #ed5962 0%, transparent 49%),
+    radial-gradient(ellipse at 96% 9%, #c61c38 0%, transparent 56%),
+    linear-gradient(145deg, #a3132b, #680d22);
+}
+
+.card {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 1120px);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1.03fr;
+  gap: clamp(28px, 5vw, 76px);
+  padding: clamp(30px, 4.5vw, 64px);
+  border-radius: 25px;
+  background: #fffaf6;
+  box-shadow: 0 26px 64px #440c1d57;
+}
+
+.card::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 8px;
+  border-bottom: 2px solid #ebbd73;
+  background: repeating-linear-gradient(128deg, #bc203a 0 12px, #fff6e9 12px 24px);
+  content: "";
+}
+
+.hero,
+.registration {
+  min-width: 0;
+}
+
+.kicker {
+  display: inline-block;
+  margin-bottom: 15px;
+  padding: 5px 11px;
+  border: 1px solid #edbbc1;
+  border-radius: 999px;
+  background: #fcebee;
+  color: #951831;
+  font-size: 12px;
+  font-weight: 760;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  font-size: clamp(38px, 5vw, 66px);
+  font-weight: 780;
+  line-height: .99;
+  letter-spacing: -.061em;
+  text-wrap: balance;
+}
+
+.hero h1 em {
+  display: block;
+  margin-top: 6px;
+  color: #ac1832;
+  font-family: Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.08em;
+}
+
+.intro {
+  max-width: 35ch;
+  margin-top: 19px;
+  color: var(--cap-muted);
+  font-size: clamp(16px, 2vw, 18px);
+  line-height: 1.55;
+}
+
+.portrait {
+  position: relative;
+  margin: 26px 0 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #ead5c8;
+  box-shadow: 0 13px 30px #5e00151a;
+}
+
+.portrait img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.portrait figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 30px 17px 13px;
+  color: #fffaf6;
+  background: linear-gradient(transparent, #2c1019df);
+  font-weight: 720;
+}
+
+.registration h2 {
+  margin: 0 0 4px;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 770;
+  line-height: 1.18;
+  letter-spacing: -.04em;
+}
+
+.registration > p {
+  margin: 0 0 16px;
+  color: var(--cap-muted);
+  font-size: 14px;
+}
+
+.schedule legend {
+  margin-bottom: 7px;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.schedule label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1px solid var(--cap-line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.schedule label:has(:checked) {
+  border-color: #a41730;
+  background: #fce9ee;
+  box-shadow: inset 0 0 0 1px #a41730;
+}
+
+.schedule label:focus-within {
+  outline: 2px solid #a41730;
+  outline-offset: 2px;
+}
+
+.schedule input {
+  flex: none;
+  accent-color: #a41730;
+}
+
+.schedule strong,
+.schedule small {
+  display: block;
+}
+
+.schedule strong {
+  font-size: 15px;
+  font-weight: 740;
+}
+
+.schedule small,
+.localTime {
+  color: var(--cap-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.localTime {
+  margin: 8px 0 6px;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.registration form input:not([type="radio"]),
+.registration form select {
+  padding-block: 9px;
+}
+
+@media (max-width: 740px) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 23px;
+    padding: 26px 17px 21px;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(85px, 26vw, 146px);
+    column-gap: 10px;
+    align-items: end;
+  }
+
+  .kicker {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-bottom: 12px;
+  }
+
+  .hero h1 {
+    font-size: clamp(32px, 8vw, 48px);
+    text-wrap: initial;
+  }
+
+  .intro {
+    grid-column: 1 / -1;
+    margin-top: 13px;
+  }
+
+  .portrait {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    border-radius: 10px;
+  }
+
+  .portrait img {
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+
+  .portrait figcaption {
+    padding: 15px 6px 4px;
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .registration {
+    border-top: 1px solid #eddbd4;
+    padding-top: 17px;
+  }
+}

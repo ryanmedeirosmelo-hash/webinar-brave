@@ -1,6 +1,7 @@
 "use server";
 
 import { attributeAB } from "@/lib/ab-attribution";
+import { CHRISTMAS_SESSIONS_SLUG, nextDailySessions } from "@/lib/christmas-sessions";
 import { headers } from "next/headers";
 import { leadEventId } from "@/lib/lead-event";
 import { randomUUID } from "crypto";
@@ -57,6 +58,7 @@ function localizedRegistrationError(message: string, formData: FormData): string
 
 type WebinarRow = {
   id: string;
+  slug: string;
   timezone: string;
   status: string;
   type: string;
@@ -73,7 +75,7 @@ type WebinarRow = {
 type StoredRegistration = { access_token: string; created_at: string };
 
 const WEBINAR_COLS =
-  "id, timezone, status, type, jit_interval_minutes, duration_seconds, recurrence_enabled, recurrence_freq, recurrence_days, available_times, form_fields, integrations";
+  "id, slug, timezone, status, type, jit_interval_minutes, duration_seconds, recurrence_enabled, recurrence_freq, recurrence_days, available_times, form_fields, integrations";
 
 function sourceText(value: unknown) {
   return typeof value === "string" ? value.trim().slice(0, 2_000) : "";
@@ -259,16 +261,11 @@ export async function createRegistration(
   _prev: RegistrationState,
   formData: FormData
 ): Promise<RegistrationState> {
-  const parsed = registrationSchema.safeParse({
+  const parsed = registrationSchema.omit({ date: true, time: true }).safeParse({
     webinarId: formData.get("webinarId"),
     name: formData.get("name"),
     email: formData.get("email"),
-    // O formulário público padrão não coleta telefone. FormData.get() devolve
-    // null para campos ausentes, enquanto o schema aceita o campo opcional como
-    // string ou undefined.
     phone: formData.get("phone") ?? undefined,
-    date: formData.get("date"),
-    time: formData.get("time"),
   });
 
   if (!parsed.success) {
@@ -277,7 +274,7 @@ export async function createRegistration(
     };
   }
 
-  const { webinarId, name, email, phone, date, time } = parsed.data;
+  const { webinarId, name, email, phone } = parsed.data;
   const source = await leadSource({
     origin: formData.get("origin")?.toString(),
     referrer: formData.get("referrer")?.toString(),
@@ -301,9 +298,31 @@ export async function createRegistration(
     };
   }
 
-  const scheduledStartAt = buildScheduledStartAt(date, time, webinar.timezone);
-  const err = validateSession(webinar, date, time, scheduledStartAt, false, true);
-  if (err) return { error: localizedRegistrationError(err, formData) };
+  let scheduledStartAt: Date;
+  if (webinar.slug === CHRISTMAS_SESSIONS_SLUG) {
+    const selected = formData.get("scheduledSession");
+    const now = Date.now();
+    if (selected === "immediate") {
+      scheduledStartAt = new Date(now + 60_000);
+    } else {
+      const slot = nextDailySessions(webinar.available_times ?? [], webinar.timezone, now)
+        .find(({ startMs }) => String(startMs) === selected);
+      if (!slot) return { error: localizedRegistrationError("Este horário já passou. Escolha o próximo.", formData) };
+      scheduledStartAt = new Date(slot.startMs);
+    }
+  } else {
+    const session = registrationSchema.pick({ date: true, time: true }).safeParse({
+      date: formData.get("date"),
+      time: formData.get("time"),
+    });
+    if (!session.success) {
+      return { error: localizedRegistrationError(session.error.issues[0]?.message ?? "Dados inválidos.", formData) };
+    }
+    const { date, time } = session.data;
+    scheduledStartAt = buildScheduledStartAt(date, time, webinar.timezone);
+    const err = validateSession(webinar, date, time, scheduledStartAt, false, true);
+    if (err) return { error: localizedRegistrationError(err, formData) };
+  }
 
   // Idempotência: mesma pessoa + mesma sessão → reaproveita a inscrição, como o
   // fluxo recorrente já faz. No celular o envio duplicado é rotina — a pessoa
