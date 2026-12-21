@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState, useSyncExternalStore } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { createRegistration, type RegistrationState } from "@/app/actions/registrations";
 import { jitSlots, recurrenceSlots, zonedParts, type JitSlot } from "@/lib/time";
+import { CalendarIcon, ChevronIcon } from "./ScheduleIcons";
 import { ChristmasSessionPicker } from "./ChristmasSessionPicker";
 import { COUNTRIES } from "@/lib/countries";
 import type { FormField, WebinarType } from "@/types/db";
@@ -151,31 +152,6 @@ function getClockSnapshot() {
 
 function getServerClockSnapshot() {
   return 0;
-}
-
-function CalendarIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect
-        x="3"
-        y="5"
-        width="18"
-        height="16"
-        rx="3"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      />
-      <path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="m6 15 6-6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
 }
 
 /** Mensagem única para "a requisição não chegou ao servidor". */
