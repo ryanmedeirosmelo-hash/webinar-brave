@@ -11,6 +11,7 @@ export function ChristmasSessionPicker({
   times,
   timezone,
   detectedTimezone,
+  detectedCountry,
   initialNow,
   now,
   busy,
@@ -18,13 +19,16 @@ export function ChristmasSessionPicker({
   times: string[];
   timezone: string;
   detectedTimezone?: string;
+  detectedCountry?: string | null;
   initialNow: number;
   now: number;
   busy: boolean;
 }) {
   const dropdownId = useId();
   const [step, setStep] = useState(false);
-  const [country, setCountry] = useState("mx");
+  const [country, setCountry] = useState(() =>
+    detectedCountry && COUNTRIES.some((item) => item.id === detectedCountry) ? detectedCountry : "mx"
+  );
   const [phone, setPhone] = useState("");
   const [selected, setSelected] = useState("immediate");
   const minute = Math.floor((now || initialNow) / 60_000);

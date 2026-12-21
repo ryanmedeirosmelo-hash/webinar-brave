@@ -364,7 +364,7 @@ export function SignupForm({
 
       {/* ---- Escolha da sessão ---- */}
       {christmasSchedule ? (
-        <ChristmasSessionPicker times={availableTimes} timezone={timezone} now={now} busy={busy} {...christmasSchedule} />
+        <ChristmasSessionPicker times={availableTimes} timezone={timezone} now={now} busy={busy} detectedCountry={detectedCountry} {...christmasSchedule} />
       ) : useSlots ? (
         <div>
           <span className={capLabel}>
