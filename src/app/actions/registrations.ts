@@ -283,14 +283,14 @@ export async function createRegistration(
     webinarId: webinar.id,
     name: guestAccess ? "Visitante" : formData.get("name"),
     email: guestAccess ? `navidad-${randomUUID()}@guest.invalid` : formData.get("email"),
-    phone: guestAccess ? undefined : formData.get("phone") ?? undefined,
+    phone: formData.get("phone") ?? undefined,
   });
   if (!parsed.success) {
     return { error: localizedRegistrationError(parsed.error.issues[0]?.message ?? "Dados inválidos.", formData) };
   }
 
   const { name, email, phone } = parsed.data;
-  if (!guestAccess && whatsappIsRequired(webinar) && (phone ?? "").replace(/\D/g, "").length < 8) {
+  if ((!guestAccess && whatsappIsRequired(webinar) || guestAccess && formData.get("scheduledSession") !== "immediate") && (phone ?? "").replace(/\D/g, "").length < 8) {
     return {
       error: localizedRegistrationError("Informe seu WhatsApp válido com DDD.", formData),
     };
@@ -340,7 +340,7 @@ export async function createRegistration(
     return { redirectTo: `/watch/${existing.access_token}` };
   }
 
-  const source = guestAccess ? null : await leadSource({
+  const source = guestAccess && formData.get("scheduledSession") === "immediate" ? null : await leadSource({
     origin: formData.get("origin")?.toString(),
     referrer: formData.get("referrer")?.toString(),
     userAgent: formData.get("user_agent")?.toString(),
