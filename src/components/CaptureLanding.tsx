@@ -72,11 +72,11 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
         detectedCountry={country}
         leadTargets={leadTargets(trackingConfigFor(webinar))}
         buttonLabel={
-          (isChristmas ? "Reservar mi lugar" : webinar.capture_button_label) ||
+          webinar.capture_button_label ||
           (isSpanish ? "Ver transmisión" : "Confirme sua presença")
         }
-        buttonColor={isChristmas || isOnboarding ? "#176749" : webinar.capture_button_color}
-        buttonTextColor={isChristmas || isOnboarding ? "#ffffff" : webinar.capture_button_text_color}
+        buttonColor={isOnboarding ? "#176749" : webinar.capture_button_color}
+        buttonTextColor={isOnboarding ? "#ffffff" : webinar.capture_button_text_color}
       />
   );
 

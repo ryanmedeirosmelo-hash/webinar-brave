@@ -142,13 +142,13 @@ async function storeRegistration(
     phone: string | null;
     scheduledStartAt: Date;
   },
-  source: LeadSource
+  source: LeadSource | null
 ) {
   const accessToken = randomUUID();
   const createdAt = new Date().toISOString();
   const registeredSessionUrl = await sessionUrl(accessToken);
   const registeredCalendarUrl = await sessionUrl(accessToken, `/agenda/${accessToken}`);
-  const delivery = buildLeadWebhookDelivery(
+  const delivery = source && buildLeadWebhookDelivery(
     webinar,
     {
       name: registration.name,
@@ -261,45 +261,43 @@ export async function createRegistration(
   _prev: RegistrationState,
   formData: FormData
 ): Promise<RegistrationState> {
-  const parsed = registrationSchema.omit({ date: true, time: true }).safeParse({
-    webinarId: formData.get("webinarId"),
-    name: formData.get("name"),
-    email: formData.get("email"),
-    phone: formData.get("phone") ?? undefined,
-  });
+  const id = registrationSchema.pick({ webinarId: true }).safeParse({ webinarId: formData.get("webinarId") });
+  if (!id.success) return { error: localizedRegistrationError("Webinar indisponível.", formData) };
 
-  if (!parsed.success) {
-    return {
-      error: localizedRegistrationError(parsed.error.issues[0]?.message ?? "Dados inválidos.", formData),
-    };
-  }
-
-  const { webinarId, name, email, phone } = parsed.data;
-  const source = await leadSource({
-    origin: formData.get("origin")?.toString(),
-    referrer: formData.get("referrer")?.toString(),
-    userAgent: formData.get("user_agent")?.toString(),
-  });
   const supabase = supabaseAdmin();
 
   const { data: webinar, error: wErr } = await supabase
     .from("webinars")
     .select(WEBINAR_COLS)
-    .eq("id", webinarId)
+    .eq("id", id.data.webinarId)
     .single<WebinarRow>();
 
   if (wErr || !webinar || webinar.status !== "active") {
     return { error: localizedRegistrationError("Webinar indisponível.", formData) };
   }
 
-  if (whatsappIsRequired(webinar) && (phone ?? "").replace(/\D/g, "").length < 8) {
+  const isChristmas = webinar.slug === CHRISTMAS_SESSIONS_SLUG;
+  const guestAccess = isChristmas && !formData.has("email");
+  // O banco exige nome e e-mail; o acesso direto usa um endereço interno não entregável.
+  const parsed = registrationSchema.omit({ date: true, time: true }).safeParse({
+    webinarId: webinar.id,
+    name: guestAccess ? "Visitante" : formData.get("name"),
+    email: guestAccess ? `navidad-${randomUUID()}@guest.invalid` : formData.get("email"),
+    phone: guestAccess ? undefined : formData.get("phone") ?? undefined,
+  });
+  if (!parsed.success) {
+    return { error: localizedRegistrationError(parsed.error.issues[0]?.message ?? "Dados inválidos.", formData) };
+  }
+
+  const { name, email, phone } = parsed.data;
+  if (!guestAccess && whatsappIsRequired(webinar) && (phone ?? "").replace(/\D/g, "").length < 8) {
     return {
       error: localizedRegistrationError("Informe seu WhatsApp válido com DDD.", formData),
     };
   }
 
   let scheduledStartAt: Date;
-  if (webinar.slug === CHRISTMAS_SESSIONS_SLUG) {
+  if (isChristmas) {
     const selected = formData.get("scheduledSession");
     const now = Date.now();
     if (selected === "immediate") {
@@ -342,6 +340,11 @@ export async function createRegistration(
     return { redirectTo: `/watch/${existing.access_token}` };
   }
 
+  const source = guestAccess ? null : await leadSource({
+    origin: formData.get("origin")?.toString(),
+    referrer: formData.get("referrer")?.toString(),
+    userAgent: formData.get("user_agent")?.toString(),
+  });
   const { data: reg, error: rErr } = await storeRegistration(
     webinar,
     { name, email, phone: phone || null, scheduledStartAt },

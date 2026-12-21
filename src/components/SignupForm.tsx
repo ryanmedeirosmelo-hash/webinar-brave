@@ -388,7 +388,7 @@ export function SignupForm({
 
       {/* ---- Escolha da sessão ---- */}
       {christmasSchedule ? (
-        <ChristmasSessionPicker times={availableTimes} timezone={timezone} now={now} {...christmasSchedule} />
+        <ChristmasSessionPicker times={availableTimes} timezone={timezone} now={now} busy={busy} {...christmasSchedule} />
       ) : useSlots ? (
         <div>
           <span className={capLabel}>
@@ -490,7 +490,7 @@ export function SignupForm({
       )}
 
       {/* ---- Dados ---- */}
-      {nameField && (
+      {!christmasSchedule && nameField && (
         <div>
           <label className={capLabel} htmlFor="cap-name">
             {nameField.label}
@@ -508,7 +508,7 @@ export function SignupForm({
         </div>
       )}
 
-      {emailField && (
+      {!christmasSchedule && emailField && (
         <div>
           <label className={capLabel} htmlFor="cap-email">
             {emailField.label}
@@ -529,7 +529,7 @@ export function SignupForm({
         </div>
       )}
 
-      {phoneField && (
+      {!christmasSchedule && phoneField && (
         <div>
           <label className={capLabel} htmlFor="cap-phone">
             {phoneField.label}
@@ -584,14 +584,14 @@ export function SignupForm({
         </p>
       )}
 
-      <button
+      {!christmasSchedule && <button
         type="submit"
-        disabled={busy || (!christmasSchedule && useSlots && mounted && slots.length === 0)}
+        disabled={busy || (useSlots && mounted && slots.length === 0)}
         style={{ background: buttonColor, color: buttonTextColor }}
         className="w-full rounded-[10px] px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-[0.02em] shadow-sm transition hover:brightness-[0.94] disabled:cursor-not-allowed disabled:opacity-60 sm:py-[17px] sm:text-[17px] lg:py-4"
       >
         {busy ? "Confirmando…" : buttonLabel}
-      </button>
+      </button>}
     </form>
   );
 }
