@@ -4,6 +4,7 @@ import { COUNTRY_DIAL_CODES } from "@/lib/countries";
 import { zonedParts } from "@/lib/time";
 
 type WebinarWebhookConfig = {
+  slug?: string;
   type: string;
   timezone: string;
   integrations: Record<string, unknown> | null;
@@ -75,10 +76,17 @@ function phoneFields(value: string | null) {
   };
 }
 
-function aulaLabel(startMs: number, timezone: string) {
+function aulaLabel(startMs: number, timezone: string, spanish: boolean) {
   const { date, time } = zonedParts(startMs, timezone);
   const today = zonedParts(Date.now(), timezone).date;
   const tomorrow = zonedParts(Date.now() + 86_400_000, timezone).date;
+  if (spanish) {
+    if (date === today) return `Hoy a las ${time}`;
+    if (date === tomorrow) return `Mañana a las ${time}`;
+    const [year, month, day] = date.split("-");
+    return `${day}/${month}/${year} a las ${time}`;
+  }
+
   const hour = time.replace(":", "h");
 
   if (date === today) return `Hoje às ${hour}`;
@@ -114,7 +122,7 @@ export function buildLeadWebhookPayload(
     ...phone,
     aula: new Date(startMs).toISOString(),
     aula_ts: String(startMs),
-    aula_label: aulaLabel(startMs, webinar.timezone),
+    aula_label: aulaLabel(startMs, webinar.timezone, webinar.slug === "especial-de-navidad-sesiones"),
     turma: turma(startMs, webinar),
     fuso: webinar.timezone,
     inscrito_em: new Date(registration.createdAt).toISOString(),
