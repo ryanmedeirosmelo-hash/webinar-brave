@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { getImageProps } from "next/image";
 import { ChristmasCapture } from "@/components/ChristmasCapture";
-import { CHRISTMAS_SESSIONS_SLUG, validTimeZone } from "@/lib/christmas-sessions";
+import { isChristmasSessions, validTimeZone } from "@/lib/christmas-sessions";
 import { getRoomRenderTime } from "@/lib/public-webinar";
 import { SignupForm } from "@/components/SignupForm";
 import { leadTargets } from "@/components/WebinarTracking";
@@ -39,7 +39,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
   // consultava um serviço externo (ipapi.co) só para pré-selecionar o DDI.
   const requestHeaders = await headers();
   const country = requestHeaders.get("x-vercel-ip-country")?.toLowerCase() ?? null;
-  const isChristmas = webinar.slug === CHRISTMAS_SESSIONS_SLUG;
+  const isChristmas = isChristmasSessions(webinar.slug);
   const isSpanish = /^es(?:-|$)/i.test(webinar.language);
   const heading = webinar.capture_title?.trim() || displayTitle(webinar.title);
   const body = webinar.description?.trim();
