@@ -125,32 +125,68 @@
 
 .schedule label {
   display: block;
-  margin-bottom: 7px;
-  font-size: 14px;
+  margin-bottom: 9px;
+  color: #163b2e;
+  font-size: 15px;
   font-weight: 750;
 }
 
-.dropdown,
-.enter {
-  width: 100%;
-  min-height: 54px;
-  padding: 10px 13px;
-  border-radius: 10px;
-  cursor: pointer;
+.selector {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 68px;
+  padding: 10px 15px;
+  border: 2px solid #163b2e;
+  border-radius: 14px;
+  color: #163b2e;
+  background: white;
+}
+
+.selector > svg {
+  flex: none;
+}
+
+.selectedSession {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.2;
+}
+
+.selectedSession strong,
+.selectedSession small {
+  display: block;
+}
+
+.selectedSession strong {
+  font-size: clamp(16px, 2vw, 19px);
+  font-weight: 750;
+}
+
+.selectedSession small {
+  margin-top: 5px;
+  color: #176749;
+  font-size: 11px;
+  font-weight: 780;
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 
 .dropdown {
-  border: 1px solid #ad7b82;
-  color: var(--cap-ink);
-  background: white;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
   font-size: 16px;
-  font-weight: 680;
 }
 
-.dropdown:focus-visible,
+.selector:has(.dropdown:focus-visible),
 .enter:focus-visible {
-  outline: 2px solid #a41730;
-  outline-offset: 2px;
+  outline: 2px solid #176749;
+  outline-offset: 3px;
 }
 
 .localTime {
@@ -161,6 +197,11 @@
 }
 
 .enter {
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  cursor: pointer;
   color: white;
   background: #176749;
   font-weight: 750;
