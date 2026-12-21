@@ -23,7 +23,7 @@ export function ChristmasCapture({ signup }: { signup: ReactNode }) {
           <p className={styles.intro}>Te invito a mi clase especial, donde te enseñaré el Protocolo Natural para el Desbloqueo Metabólico.</p>
         </header>
         <section className={styles.registration} aria-labelledby="navidad-reserva">
-          <h2 id="navidad-reserva">Quiero acceder a la clase</h2>
+          <h2 id="navidad-reserva">Quiero participar en esta sesión</h2>
           {signup}
         </section>
       </article>
