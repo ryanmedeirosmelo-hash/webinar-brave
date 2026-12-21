@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { nextDailySessions, validTimeZone } from "@/lib/christmas-sessions";
+import { COUNTRIES } from "@/lib/countries";
 import { zonedParts } from "@/lib/time";
 import { CalendarIcon, ChevronIcon } from "./ScheduleIcons";
 import styles from "./ChristmasCapture.module.css";
@@ -22,6 +23,9 @@ export function ChristmasSessionPicker({
   busy: boolean;
 }) {
   const dropdownId = useId();
+  const [step, setStep] = useState(false);
+  const [country, setCountry] = useState("mx");
+  const [phone, setPhone] = useState("");
   const [selected, setSelected] = useState("immediate");
   const minute = Math.floor((now || initialNow) / 60_000);
   const localTimezone = (now && validTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone))
@@ -51,7 +55,7 @@ export function ChristmasSessionPicker({
 
   return (
     <fieldset className={styles.schedule} disabled={busy}>
-      <label htmlFor={dropdownId}>Elige tu fecha</label>
+      {!step && <><label htmlFor={dropdownId}>Elige tu fecha</label>
       <div className={styles.selector}>
         <CalendarIcon />
         <div className={styles.selectedSession} aria-hidden="true">
@@ -80,9 +84,25 @@ export function ChristmasSessionPicker({
       <p id={dropdownId + "-timezone"} className={styles.localTime}>
         {expired ? "El horario que elegiste ya pasó." : "Horarios en tu hora local"}
       </p>
-      <button type="submit" className={styles.enter} disabled={expired}>
-        {busy ? "Abriendo tu sala…" : "Entrar a la sala"}
-      </button>
+      {immediate ? (
+        <button type="submit" className={styles.enter} disabled={expired}>{busy ? "Abriendo tu sala…" : "Entrar a la sala"}</button>
+      ) : (
+        <button type="button" className={styles.enter} disabled={expired} onClick={() => setStep(true)}>Continuar</button>
+      )}</>}
+      {step && <>
+        <input type="hidden" name="scheduledSession" value={expired ? "" : selected} />
+        <p className={styles.localTime}>Introduce tu WhatsApp para recibir el enlace de la clase.</p>
+        <label htmlFor="christmas-phone">Número de WhatsApp</label>
+        <div style={{display: "flex", gap: 8, marginBottom: 16}}>
+          <select aria-label="Código de país" value={country} onChange={(e) => setCountry(e.target.value)} style={{width: 105, padding: 10, border: "1px solid #ad7b82", borderRadius: 10, background: "white"}}>
+            {COUNTRIES.map((item) => <option key={item.id} value={item.id}>{item.flag} {item.code}</option>)}
+          </select>
+          <input id="christmas-phone" type="tel" autoComplete="tel-national" required minLength={8} value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, "").slice(0,15))} placeholder="Tu número" style={{minWidth: 0, flex: 1, padding: 12, border: "1px solid #ad7b82", borderRadius: 10}} />
+          <input type="hidden" name="phone" value={`${COUNTRIES.find((item) => item.id === country)?.code ?? "+52"} ${phone}`} />
+        </div>
+        <button type="submit" className={styles.enter} disabled={expired}>{busy ? "Abriendo tu sala…" : "Confirmar horario"}</button>
+        <button type="button" onClick={() => setStep(false)} style={{display:"block", margin:"14px auto 0", color:"#176749", cursor:"pointer"}}>Cambiar horario</button>
+      </>}
     </fieldset>
   );
 }
