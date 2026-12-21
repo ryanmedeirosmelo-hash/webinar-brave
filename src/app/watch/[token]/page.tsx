@@ -1,3 +1,4 @@
+import { isChristmasSessions } from "@/lib/christmas-sessions";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
@@ -107,7 +108,7 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
         supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
         thankYouPath={`/obrigado/${webinar.slug}`}
         previewMode={previewMode}
-        calendarIcsHref={webinar.slug === "especial-de-navidad-sesiones" && !registration.phone ? null : `/agenda/${encodeURIComponent(token)}`}
+        calendarIcsHref={isChristmasSessions(webinar.slug) && !registration.phone ? null : `/agenda/${encodeURIComponent(token)}`}
         whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
         justRegistered={justRegistered}
       />

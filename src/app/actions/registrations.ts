@@ -1,7 +1,7 @@
 "use server";
 
 import { attributeAB } from "@/lib/ab-attribution";
-import { CHRISTMAS_SESSIONS_SLUG, nextDailySessions } from "@/lib/christmas-sessions";
+import { isChristmasSessions, nextDailySessions } from "@/lib/christmas-sessions";
 import { headers } from "next/headers";
 import { leadEventId } from "@/lib/lead-event";
 import { randomUUID } from "crypto";
@@ -276,7 +276,7 @@ export async function createRegistration(
     return { error: localizedRegistrationError("Webinar indisponível.", formData) };
   }
 
-  const isChristmas = webinar.slug === CHRISTMAS_SESSIONS_SLUG;
+  const isChristmas = isChristmasSessions(webinar.slug);
   const guestAccess = isChristmas && !formData.has("email");
   // O banco exige nome e e-mail; o acesso direto usa um endereço interno não entregável.
   const parsed = registrationSchema.omit({ date: true, time: true }).safeParse({

@@ -1,6 +1,8 @@
 import { buildScheduledStartAt, zonedParts } from "./time";
 
-export const CHRISTMAS_SESSIONS_SLUG = "especial-de-navidad-sesiones";
+export function isChristmasSessions(slug: string | undefined): boolean {
+  return slug === "especial-de-navidad-sesiones" || slug === "especial-de-navidad-sesiones-api";
+}
 
 export function nextDailySessions(times: string[], timezone: string, now: number) {
   const { date } = zonedParts(now, timezone);
