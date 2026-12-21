@@ -24,7 +24,6 @@ export function ChristmasCapture({ signup }: { signup: ReactNode }) {
         </header>
         <section className={styles.registration} aria-labelledby="navidad-reserva">
           <h2 id="navidad-reserva">Accede a la clase</h2>
-          <p>Haz clic en un horario para abrir tu sala.</p>
           {signup}
         </section>
       </article>
