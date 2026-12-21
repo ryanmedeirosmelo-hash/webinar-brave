@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState, useSyncExternalStore } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { createRegistration, type RegistrationState } from "@/app/actions/registrations";
 import { jitSlots, recurrenceSlots, zonedParts, type JitSlot } from "@/lib/time";
+import { ChristmasSessionPicker } from "./ChristmasSessionPicker";
 import { COUNTRIES } from "@/lib/countries";
 import type { FormField, WebinarType } from "@/types/db";
 import { trackLead, type LeadTargets } from "./LeadTracking";
@@ -28,6 +29,7 @@ type Props = {
   buttonLabel: string;
   buttonColor: string;
   buttonTextColor: string;
+  christmasSchedule?: { initialNow: number; detectedTimezone?: string };
 };
 
 type Locale = "pt" | "es";
@@ -271,6 +273,7 @@ export function SignupForm({
   buttonLabel,
   buttonColor,
   buttonTextColor,
+  christmasSchedule,
 }: Props) {
   const locale = localeFor(language);
   const [state, formAction, pending] = useActionState<FormState, FormData>(
@@ -384,7 +387,9 @@ export function SignupForm({
       <input type="hidden" name="user_agent" defaultValue="" />
 
       {/* ---- Escolha da sessão ---- */}
-      {useSlots ? (
+      {christmasSchedule ? (
+        <ChristmasSessionPicker times={availableTimes} timezone={timezone} now={now} {...christmasSchedule} />
+      ) : useSlots ? (
         <div>
           <span className={capLabel}>
             {locale === "es" ? "Elige tu fecha" : "Escolha sua data"}
@@ -574,14 +579,14 @@ export function SignupForm({
       )}
 
       {state?.error && (
-        <p className="rounded-[10px] border border-red-300 bg-red-50 px-4 py-3 text-[12px] text-red-700 sm:text-[15px]">
+        <p role="alert" className="rounded-[10px] border border-red-300 bg-red-50 px-4 py-3 text-[12px] text-red-700 sm:text-[15px]">
           {state.error}
         </p>
       )}
 
       <button
         type="submit"
-        disabled={busy || (useSlots && mounted && slots.length === 0)}
+        disabled={busy || (!christmasSchedule && useSlots && mounted && slots.length === 0)}
         style={{ background: buttonColor, color: buttonTextColor }}
         className="w-full rounded-[10px] px-4 py-3.5 text-[13px] font-extrabold uppercase tracking-[0.02em] shadow-sm transition hover:brightness-[0.94] disabled:cursor-not-allowed disabled:opacity-60 sm:py-[17px] sm:text-[17px] lg:py-4"
       >

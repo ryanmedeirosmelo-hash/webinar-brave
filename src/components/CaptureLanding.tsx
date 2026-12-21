@@ -1,5 +1,8 @@
 import { headers } from "next/headers";
 import { getImageProps } from "next/image";
+import { ChristmasCapture } from "@/components/ChristmasCapture";
+import { CHRISTMAS_SESSIONS_SLUG, validTimeZone } from "@/lib/christmas-sessions";
+import { getRoomRenderTime } from "@/lib/public-webinar";
 import { SignupForm } from "@/components/SignupForm";
 import { leadTargets } from "@/components/WebinarTracking";
 import { trackingConfigFor } from "@/lib/tracking";
@@ -34,7 +37,9 @@ function responsiveImage(src: string) {
 export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
   // País do visitante pelo cabeçalho que a Vercel já envia — antes o navegador
   // consultava um serviço externo (ipapi.co) só para pré-selecionar o DDI.
-  const country = (await headers()).get("x-vercel-ip-country")?.toLowerCase() ?? null;
+  const requestHeaders = await headers();
+  const country = requestHeaders.get("x-vercel-ip-country")?.toLowerCase() ?? null;
+  const isChristmas = webinar.slug === CHRISTMAS_SESSIONS_SLUG;
   const isSpanish = /^es(?:-|$)/i.test(webinar.language);
   const heading = webinar.capture_title?.trim() || displayTitle(webinar.title);
   const body = webinar.description?.trim();
@@ -60,16 +65,22 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
         recurrenceFreq={webinar.recurrence_freq}
         recurrenceDays={webinar.recurrence_days}
         formFields={webinar.form_fields}
+        christmasSchedule={isChristmas ? {
+          initialNow: getRoomRenderTime(),
+          detectedTimezone: validTimeZone(requestHeaders.get("x-vercel-ip-timezone")),
+        } : undefined}
         detectedCountry={country}
         leadTargets={leadTargets(trackingConfigFor(webinar))}
         buttonLabel={
-          webinar.capture_button_label ||
+          (isChristmas ? "Reservar mi lugar" : webinar.capture_button_label) ||
           (isSpanish ? "Ver transmisión" : "Confirme sua presença")
         }
-        buttonColor={isOnboarding ? "#176749" : webinar.capture_button_color}
-        buttonTextColor={isOnboarding ? "#ffffff" : webinar.capture_button_text_color}
+        buttonColor={isChristmas || isOnboarding ? "#176749" : webinar.capture_button_color}
+        buttonTextColor={isChristmas || isOnboarding ? "#ffffff" : webinar.capture_button_text_color}
       />
   );
+
+  if (isChristmas) return <ChristmasCapture signup={signup} />;
 
   if (isOnboarding) {
     return (
