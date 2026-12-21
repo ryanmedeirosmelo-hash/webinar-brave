@@ -23,8 +23,8 @@ export function ChristmasCapture({ signup }: { signup: ReactNode }) {
           <p className={styles.intro}>Conoce el Protocolo Natural para el Desbloqueo Metabólico en esta clase con Guilherme Moscat.</p>
         </header>
         <section className={styles.registration} aria-labelledby="navidad-reserva">
-          <h2 id="navidad-reserva">Reserva tu lugar</h2>
-          <p>Completa el registro para recibir el acceso a tu sesión.</p>
+          <h2 id="navidad-reserva">Accede a la clase</h2>
+          <p>Haz clic en un horario para abrir tu sala.</p>
           {signup}
         </section>
       </article>

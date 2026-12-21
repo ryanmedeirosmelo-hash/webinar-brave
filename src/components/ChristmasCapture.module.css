@@ -107,6 +107,10 @@
   font-weight: 720;
 }
 
+.registration {
+  align-self: center;
+}
+
 .registration h2 {
   margin: 0 0 4px;
   font-size: clamp(24px, 3vw, 34px);
@@ -127,33 +131,49 @@
   font-weight: 750;
 }
 
-.schedule label {
+.schedule button {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 9px;
+  width: 100%;
   min-width: 0;
-  min-height: 52px;
-  padding: 8px 10px;
-  border: 1px solid var(--cap-line);
+  min-height: 56px;
+  padding: 9px 12px;
   border-radius: 10px;
-  background: #fff;
+  text-align: left;
   cursor: pointer;
 }
 
-.schedule label:has(:checked) {
-  border-color: #a41730;
-  background: #fce9ee;
-  box-shadow: inset 0 0 0 1px #a41730;
+.slot {
+  border: 1px solid var(--cap-line);
+  background: white;
 }
 
-.schedule label:focus-within {
+.slot:hover:not(:disabled) {
+  border-color: #a41730;
+  background: #fce9ee;
+}
+
+.schedule button:focus-visible {
   outline: 2px solid #a41730;
   outline-offset: 2px;
 }
 
-.schedule input {
-  flex: none;
-  accent-color: #a41730;
+.schedule button:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.immediate {
+  margin-top: 12px;
+  color: white;
+  background: #176749;
+  font-weight: 750;
+}
+
+.immediate:hover:not(:disabled) {
+  background: #105439;
 }
 
 .schedule strong,
@@ -181,11 +201,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
-}
-
-.registration form input:not([type="radio"]),
-.registration form select {
-  padding-block: 9px;
 }
 
 @media (max-width: 740px) {
