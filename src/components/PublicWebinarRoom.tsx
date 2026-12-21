@@ -2,7 +2,7 @@ import { LivePlayer } from "@/components/LivePlayer";
 import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
-import type { PublicWebinarRoomData } from "@/lib/public-webinar";
+import { getRoomRenderTime, type PublicWebinarRoomData } from "@/lib/public-webinar";
 import { trackingConfigFor } from "@/lib/tracking";
 import { WebinarTracking } from "./WebinarTracking";
 
@@ -35,6 +35,7 @@ export function PublicWebinarRoom({
         videoUrl={resolveVideoUrl(webinar)}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={scheduledStartAtIso}
+        initialNowMs={getRoomRenderTime()}
         timezone={webinar.timezone}
         messages={messages}
         offers={offers}

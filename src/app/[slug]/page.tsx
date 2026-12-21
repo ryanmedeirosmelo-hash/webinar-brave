@@ -10,6 +10,7 @@ import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
 import {
   getActiveSingleWebinar,
   getRoomContent,
+  getRoomRenderTime,
   toPublicWebinar,
 } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
@@ -67,7 +68,8 @@ export default async function WebinarLandingPage({ params }: PageProps) {
   if (webinar.waiting_room_page === "landing") {
     const { messages, offers, sales } = await getRoomContent(webinar.id);
     // Sem inscrito: o servidor decide o próximo início (JIT → próximo intervalo).
-    const scheduledStartAtIso = nextSessionStart(webinar).toISOString();
+    const initialNowMs = getRoomRenderTime();
+    const scheduledStartAtIso = nextSessionStart(webinar, initialNowMs).toISOString();
 
     return (
       <main className="min-h-full">
@@ -86,6 +88,7 @@ export default async function WebinarLandingPage({ params }: PageProps) {
           videoUrl={resolveVideoUrl(webinar)}
           durationSeconds={webinar.duration_seconds}
           scheduledStartAtIso={scheduledStartAtIso}
+          initialNowMs={initialNowMs}
           timezone={webinar.timezone}
           messages={messages}
           offers={offers}
