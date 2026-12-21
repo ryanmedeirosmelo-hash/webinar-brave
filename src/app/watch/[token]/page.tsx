@@ -6,7 +6,7 @@ import { LivePlayer } from "@/components/LivePlayer";
 import { displayTitle } from "@/components/Brand";
 import { resolveVideoUrl } from "@/lib/video-source";
 import { supportWhatsAppNumber, whatsappGroupUrl } from "@/lib/whatsapp";
-import { getRoomContent } from "@/lib/public-webinar";
+import { getRoomContent, getRoomRenderTime } from "@/lib/public-webinar";
 import { webinarMetadata } from "@/lib/webinar-metadata";
 import { RemoveQueryParam } from "@/components/LeadTracking";
 import type { Webinar, Registration } from "@/types/db";
@@ -82,6 +82,7 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
         videoUrl={resolveVideoUrl(webinar)}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={registration.scheduled_start_at}
+        initialNowMs={getRoomRenderTime()}
         timezone={webinar.timezone}
         messages={messages}
         offers={offers}

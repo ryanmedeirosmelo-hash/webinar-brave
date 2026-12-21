@@ -41,6 +41,8 @@ type Props = {
   videoUrl: string;
   durationSeconds: number;
   scheduledStartAtIso: string;
+  /** Relógio compartilhado com o HTML inicial para hidratar a mesma cena. */
+  initialNowMs: number;
   /** Fuso do webinar — define até que horas a oferta continua na tela de
    *  encerrado (POST_LIVE_OFFER_UNTIL). Sem ele, a tela fica sem oferta. */
   timezone?: string | null;
@@ -225,6 +227,7 @@ export function LivePlayer({
   videoUrl,
   durationSeconds,
   scheduledStartAtIso,
+  initialNowMs,
   timezone,
   messages,
   offers,
@@ -251,7 +254,7 @@ export function LivePlayer({
   const locale = publicLocaleFor(language);
   const videoRef = useRef<HTMLVideoElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
-  const initialScheduledElapsed = elapsedSeconds(scheduledStartAtIso);
+  const initialScheduledElapsed = elapsedSeconds(scheduledStartAtIso, initialNowMs);
   // Com continuidade ligada, o relógio só libera a entrada na sala. Depois
   // disso vídeo, chat e ofertas seguem o ponto individual. Desligada, o
   // webinar permanece sincronizado pela cronologia global da transmissão.
@@ -269,7 +272,9 @@ export function LivePlayer({
   const desiredPositionRef = useRef(firstPosition);
   const persistedPositionRef = useRef<number | null>(null);
   const [elapsed, setElapsed] = useState(firstPosition);
-  const [scheduledElapsed, setScheduledElapsed] = useState(initialScheduledElapsed);
+  const [clockNowMs, setClockNowMs] = useState<number | null>(null);
+  const renderNowMs = clockNowMs ?? initialNowMs;
+  const scheduledElapsed = elapsedSeconds(scheduledStartAtIso, renderNowMs);
   const [phaseState, setPhase] = useState<Phase>(() => {
     if (previewMode) return "live";
     if (draftMode) return phaseFor(initialScheduledElapsed, durationSeconds);
@@ -539,29 +544,30 @@ export function LivePlayer({
 
   // Uma mudança de sessão (recorrência/JIT) sempre começa um progresso novo.
   useEffect(() => {
+    const nowMs = Date.now();
+    const currentElapsed = elapsedSeconds(scheduledStartAtIso, nowMs);
     const position = clampPosition(
       draftMode
-        ? elapsedSeconds(scheduledStartAtIso)
+        ? currentElapsed
         : previewMode
           ? 0
           : resumeProgressEnabled
             ? initialResumeSeconds
-            : elapsedSeconds(scheduledStartAtIso),
+            : currentElapsed,
       durationSeconds
     );
     playbackPositionRef.current = position;
     desiredPositionRef.current = position;
     persistedPositionRef.current = null;
     setElapsed(position);
-    setScheduledElapsed(elapsedSeconds(scheduledStartAtIso));
+    setClockNowMs(nowMs);
     if (previewMode) setPhase("live");
-    else if (draftMode) setPhase(phaseFor(elapsedSeconds(scheduledStartAtIso), durationSeconds));
-    else if (!resumeProgressEnabled) setPhase(phaseFor(elapsedSeconds(scheduledStartAtIso), durationSeconds));
+    else if (draftMode || !resumeProgressEnabled) setPhase(phaseFor(currentElapsed, durationSeconds));
     else if (durationSeconds > 0 && position >= durationSeconds) setPhase("ended");
-    else if (elapsedSeconds(scheduledStartAtIso) >= durationSeconds && !hasStarted) {
+    else if (currentElapsed >= durationSeconds && !hasStarted) {
       setPhase("ended");
     } else {
-      setPhase(elapsedSeconds(scheduledStartAtIso) < 0 ? "before" : "live");
+      setPhase(currentElapsed < 0 ? "before" : "live");
     }
   }, [
     durationSeconds,
@@ -621,8 +627,9 @@ export function LivePlayer({
   useEffect(() => {
     if (previewMode) return;
     const tick = () => {
-      const e = elapsedSeconds(scheduledStartAtIso);
-      setScheduledElapsed(e);
+      const nowMs = Date.now();
+      const e = elapsedSeconds(scheduledStartAtIso, nowMs);
+      setClockNowMs(nowMs);
       if (draftMode || !resumeProgressEnabled) {
         setElapsed(clampPosition(e, durationSeconds));
         setPhase(phaseFor(e, durationSeconds));
@@ -947,11 +954,12 @@ export function LivePlayer({
   // A inscrição continua indo para a sala/contagem antes da aula. Somente no
   // encerramento levamos a pessoa para a página final daquele webinar. Previews
   // continuam nesta tela para o painel conseguir revisar o estado encerrado.
+  const hasClientClock = clockNowMs !== null;
   useEffect(() => {
-    if (phase !== "ended" || !thankYouPath || previewMode || draftMode) return;
+    if (!hasClientClock || phase !== "ended" || !thankYouPath || previewMode || draftMode) return;
     const access = registrationToken ? `?acesso=${encodeURIComponent(registrationToken)}` : "";
     window.location.replace(`${thankYouPath}${access}`);
-  }, [draftMode, phase, previewMode, registrationToken, thankYouPath]);
+  }, [draftMode, hasClientClock, phase, previewMode, registrationToken, thankYouPath]);
 
   // ---------- ENCERRADO ----------
   // A inscrição fixa o início da própria sessão; por isso a fase "ended" já
@@ -965,7 +973,7 @@ export function LivePlayer({
     postLiveOfferOpen(
       new Date(scheduledStartAtIso).getTime(),
       timezone,
-      Date.now()
+      renderNowMs
     ));
 
   const endedScreen = shell(

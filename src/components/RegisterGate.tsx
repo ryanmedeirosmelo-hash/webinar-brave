@@ -358,6 +358,7 @@ export function RegisterGate({
         videoUrl={videoUrl}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={session.iso}
+        initialNowMs={now}
         timezone={tz}
         messages={messages}
         offers={offers}
@@ -441,6 +442,7 @@ export function RegisterGate({
         videoUrl={videoUrl}
         durationSeconds={webinar.duration_seconds}
         scheduledStartAtIso={draftStart}
+        initialNowMs={now}
         timezone={tz}
         messages={messages}
         offers={offers}
@@ -499,6 +501,7 @@ export function RegisterGate({
           videoUrl={videoUrl}
           durationSeconds={webinar.duration_seconds}
           scheduledStartAtIso={startIso}
+          initialNowMs={now}
           timezone={tz}
           messages={messages}
           offers={offers}

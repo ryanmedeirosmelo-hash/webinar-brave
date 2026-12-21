@@ -23,6 +23,9 @@ export type RoomContent = {
 
 export type PublicWebinarRoomData = RoomContent & { webinar: Webinar };
 
+/** Instante da requisição enviado ao player para a primeira renderização. */
+export const getRoomRenderTime = cache(() => Date.now());
+
 /**
  * Webinar ativo pelo slug. Memoizado por requisição: a página e o
  * `generateMetadata` dela pedem o mesmo webinar e o banco é consultado uma vez.
