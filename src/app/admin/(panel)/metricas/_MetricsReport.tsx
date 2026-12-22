@@ -15,6 +15,7 @@ import { displayTitle } from "@/components/Brand";
 import { startVisiblePolling } from "@/lib/visible-polling";
 import { ADMIN_TIMEZONE } from "@/lib/brand";
 import { metricsWindowStart, windowCovers, type MetricsPeriod } from "@/lib/metrics-window";
+import { WebinarFilter } from "./_WebinarFilter";
 
 const card =
   "rounded-2xl border border-slate-800/80 bg-slate-900/50 p-6 shadow-lg shadow-black/20 ring-1 ring-white/[0.02]";
@@ -33,6 +34,7 @@ function sameLives(current: LiveRow[], next: LiveRow[]) {
         n &&
         l.webinarId === n.webinarId &&
         l.webinarTitle === n.webinarTitle &&
+        l.webinarInternalName === n.webinarInternalName &&
         l.slug === n.slug &&
         l.sessionStart === n.sessionStart &&
         l.invited === n.invited &&
@@ -167,7 +169,7 @@ type WeekdayFilter = "all" | number;
 function filterLives(
   lives: LiveRow[],
   period: Period,
-  webinarId: string,
+  webinarIds: ReadonlySet<string>,
   weekday: WeekdayFilter,
   fromDate: string,
   toDate: string
@@ -176,7 +178,7 @@ function filterLives(
     period === "all" ? 0 : Date.now() - Number(period) * 24 * 60 * 60 * 1000;
   return lives.filter(
     (l) =>
-      (webinarId === "all" || l.webinarId === webinarId) &&
+      (webinarIds.size === 0 || webinarIds.has(l.webinarId)) &&
       (cutoff === 0 || new Date(l.sessionStart).getTime() >= cutoff) &&
       (weekday === "all" || weekdayOf(l.sessionStart) === weekday) &&
       (!fromDate || dayOf(l.sessionStart) >= fromDate) &&
@@ -268,18 +270,22 @@ export function MetricsReport({
   const [loadedAll, setLoadedAll] = useState(initialLoadedSince === 0);
   const [loadingRange, setLoadingRange] = useState(false);
   const [period, setPeriod] = useState<Period>("30");
-  const [webinarFilter, setWebinarFilter] = useState<string>("all");
+  const [webinarFilter, setWebinarFilter] = useState<ReadonlySet<string>>(() => new Set());
   const [weekday, setWeekday] = useState<WeekdayFilter>("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [selected, setSelected] = useState<string | null>(
-    initialLives.length ? keyOf(initialLives[0]) : null
-  );
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [detail, setDetail] = useState<LiveDetail | null>(null);
   const [tab, setTab] = useState<DetailTab>("resumo");
   const [aggregateRetention, setAggregateRetention] = useState<AggregateRetention | null>(null);
   const activeRetentionKey = useRef("");
-  const selectedIsLive = lives.some((l) => keyOf(l) === selected && l.isLive);
+  const filtered = useMemo(
+    () => filterLives(lives, period, webinarFilter, weekday, fromDate, toDate),
+    [lives, period, webinarFilter, weekday, fromDate, toDate]
+  );
+  const selectedLive = filtered.find((l) => keyOf(l) === selectedKey) ?? filtered[0];
+  const selected = selectedLive ? keyOf(selectedLive) : null;
+  const selectedIsLive = selectedLive?.isLive ?? false;
 
   // detalhe da live selecionada (com poll enquanto ela continua selecionada)
   useEffect(() => {
@@ -339,10 +345,6 @@ export function MetricsReport({
     };
   }, [period, fromDate]);
 
-  const filtered = useMemo(
-    () => filterLives(lives, period, webinarFilter, weekday, fromDate, toDate),
-    [lives, period, webinarFilter, weekday, fromDate, toDate]
-  );
   // As lives escolhidas, sem os números que os polls mudam. Assim, atividade
   // fora do intervalo não recria a curva de um período histórico.
   const retentionRequestKey = filtered.map(keyOf).join("~");
@@ -414,15 +416,16 @@ export function MetricsReport({
     );
   }
 
-  const webinars = [...new Map(lives.map((l) => [l.webinarId, l])).values()];
+  const webinarOptions = new Map(
+    lives.map((l) => [l.webinarId, l.webinarInternalName?.trim() || displayTitle(l.webinarTitle)])
+  );
   const liveDates = [...new Set(lives.map((l) => dayOf(l.sessionStart)))].sort();
   const firstLiveDate = liveDates[0] ?? "";
   const lastLiveDate = liveDates[liveDates.length - 1] ?? "";
 
-  // troca de filtro: garante que a live selecionada continua visível
   const applyFilter = (
     p: Period,
-    wf: string,
+    wf: ReadonlySet<string>,
     wd: WeekdayFilter,
     nextFromDate: string,
     nextToDate: string
@@ -432,10 +435,6 @@ export function MetricsReport({
     setWeekday(wd);
     setFromDate(nextFromDate);
     setToDate(nextToDate);
-    const f = filterLives(lives, p, wf, wd, nextFromDate, nextToDate);
-    if (!f.some((l) => keyOf(l) === selected)) {
-      setSelected(f.length ? keyOf(f[0]) : null);
-    }
   };
 
   // Comparativo por dia da semana — ignora só o filtro de dia da semana (senão só sobra
@@ -444,6 +443,7 @@ export function MetricsReport({
   const weekdaysPresent = [...new Set(byWeekdayBase.map((l) => weekdayOf(l.sessionStart)))].sort(
     (a, b) => a - b
   );
+  const weekdayOptions = [...new Set<WeekdayFilter>(["all", ...weekdaysPresent, weekday])];
   const groups: GroupStats[] = [
     ...weekdaysPresent.map((wd) =>
       statsOf(
@@ -482,12 +482,12 @@ export function MetricsReport({
         )}
 
         {/* Dia da semana: segunda x quinta (só aparecem os dias que existem) */}
-        {weekdaysPresent.length > 1 && (
+        {(weekdaysPresent.length > 1 || weekday !== "all") && (
           <div className="flex items-center gap-1.5 border-l border-slate-800 pl-2">
             <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-600">
               dia
             </span>
-            {(["all", ...weekdaysPresent] as WeekdayFilter[]).map((wd) => (
+            {weekdayOptions.map((wd) => (
               <button
                 key={String(wd)}
                 onClick={() => applyFilter(period, webinarFilter, wd, fromDate, toDate)}
@@ -562,18 +562,11 @@ export function MetricsReport({
           )}
         </div>
 
-        <select
-          value={webinarFilter}
-          onChange={(e) => applyFilter(period, e.target.value, weekday, fromDate, toDate)}
-          className="ml-auto rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-sm text-slate-300 outline-none focus:border-[#cbad78]/60"
-        >
-          <option value="all">Todos os webinars</option>
-          {webinars.map((w) => (
-            <option key={w.webinarId} value={w.webinarId}>
-              /{w.slug}
-            </option>
-          ))}
-        </select>
+        <WebinarFilter
+          options={webinarOptions}
+          selected={webinarFilter}
+          onChange={(ids) => applyFilter(period, ids, weekday, fromDate, toDate)}
+        />
       </div>
 
       {/* Resumo do período (com o filtro de dia aplicado) */}
@@ -818,7 +811,7 @@ export function MetricsReport({
             return (
               <button
                 key={k}
-                onClick={() => setSelected(k)}
+                onClick={() => setSelectedKey(k)}
                 className={`w-full rounded-xl border px-3.5 py-3 text-left transition ${
                   active
                     ? "border-[#cbad78]/60 bg-[#cbad78]/10 ring-1 ring-[#cbad78]/25"
