@@ -1080,6 +1080,7 @@ export async function getWebinarMetrics(webinarId: string): Promise<WebinarMetri
 export type LiveRow = {
   webinarId: string;
   webinarTitle: string;
+  webinarInternalName: string | null;
   slug: string;
   sessionStart: string; // ISO normalizado do início da live
   invited: number; // convidados: receberam disparo de WhatsApp no dia da live
@@ -1292,7 +1293,7 @@ export async function getAllLives(since?: string | null): Promise<LiveRow[]> {
   const nowMs = Date.now();
   const liveCutoffMs = nowMs - LIVE_WINDOW_MS;
 
-  type W = { id: string; title: string; slug: string; duration_seconds: number };
+  type W = { id: string; title: string; internal_name: string | null; slug: string; duration_seconds: number };
   type S = {
     webinar_id: string;
     session_start: string;
@@ -1316,7 +1317,7 @@ export async function getAllLives(since?: string | null): Promise<LiveRow[]> {
     (withMinutes ? ", minutes" : "");
 
   const [{ data: webinars }, sessions, regs, buys, invitedByDay] = await Promise.all([
-    supabase.from("webinars").select("id, title, slug, duration_seconds"),
+    supabase.from("webinars").select("id, title, internal_name, slug, duration_seconds"),
     fetchAll<S>((from, to) => {
       const q = supabase
         .from("watch_sessions")
@@ -1431,6 +1432,7 @@ export async function getAllLives(since?: string | null): Promise<LiveRow[]> {
     rows.push({
       webinarId,
       webinarTitle: w?.title ?? "(webinar removido)",
+      webinarInternalName: w?.internal_name ?? null,
       slug: w?.slug ?? "",
       sessionStart: iso,
       invited: invitedPhones.size,
