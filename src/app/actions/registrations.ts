@@ -345,8 +345,20 @@ export async function createRegistration(
     referrer: formData.get("referrer")?.toString(),
     userAgent: formData.get("user_agent")?.toString(),
   });
+  const registrationWebinar = guestAccess && webinar.slug === "especial-natal-s"
+    ? {
+        ...webinar,
+        integrations: {
+          ...webinar.integrations,
+          webhook: {
+            enabled: true,
+            value: "https://n8n-ergx.srv1981182.hstgr.cloud/webhook/disparar-flow-pagina-2",
+          },
+        },
+      }
+    : webinar;
   const { data: reg, error: rErr } = await storeRegistration(
-    webinar,
+    registrationWebinar,
     { name, email, phone: phone || null, scheduledStartAt },
     source
   );

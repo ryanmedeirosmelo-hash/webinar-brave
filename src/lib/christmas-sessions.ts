@@ -1,6 +1,6 @@
 import { buildScheduledStartAt, zonedParts } from "./time";
 
-export const PORTUGUESE_CHRISTMAS_TIMES = ["16:00", "18:00", "22:00"];
+export const PORTUGUESE_CHRISTMAS_TIMES = ["16:00", "18:00"];
 
 export function isChristmasSessions(slug: string | undefined): boolean {
   return slug === "especial-de-navidad-sesiones" || slug === "especial-de-navidad-sesiones-api" || slug === "especial-natal-s";
