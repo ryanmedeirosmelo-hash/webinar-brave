@@ -246,6 +246,7 @@ async function webinarForDangerAction(formData: FormData) {
     .eq("id", id)
     .maybeSingle<{ id: string; slug: string; status: string }>();
   if (!w) return { error: "Webinar não encontrado." } as const;
+  if (!w.slug?.trim()) return { error: "Defina o link do webinar no editor antes de continuar." } as const;
   if (typed !== w.slug) return { error: `Digite exatamente "${w.slug}" para confirmar.` } as const;
   return { webinar: w } as const;
 }
@@ -263,14 +264,20 @@ export async function archiveWebinar(
   const result = await webinarForDangerAction(formData);
   if ("error" in result) return { error: result.error };
 
-  const { error } = await supabaseAdmin()
+  const { data, error } = await supabaseAdmin()
     .from("webinars")
     .update({ status: ARCHIVED })
-    .eq("id", result.webinar.id);
+    .eq("id", result.webinar.id)
+    .eq("slug", result.webinar.slug)
+    .eq("status", result.webinar.status)
+    .select("id")
+    .maybeSingle();
   if (error) return { error: "Não foi possível arquivar. Tente de novo." };
+  if (!data) return { error: "O webinar mudou. Atualize a lista e tente novamente." };
 
   revalidatePath("/admin");
   revalidatePath(`/admin/webinars/${result.webinar.id}`, "layout");
+  if (formData.get("fromList") === "1") return { ok: true };
   redirect("/admin");
 }
 
@@ -306,7 +313,15 @@ export async function deleteWebinarPermanently(
     return { error: "Arquive o webinar antes de excluir definitivamente." };
   }
 
-  const { error } = await supabaseAdmin().from("webinars").delete().eq("id", result.webinar.id);
+  // Uma restauração ou troca de slug durante a confirmação impede a exclusão.
+  const { data, error } = await supabaseAdmin()
+    .from("webinars")
+    .delete()
+    .eq("id", result.webinar.id)
+    .eq("slug", result.webinar.slug)
+    .eq("status", ARCHIVED)
+    .select("id")
+    .maybeSingle();
   if (error) {
     // 23503: ainda referenciado (ex.: variante de um teste A/B).
     return {
@@ -317,7 +332,9 @@ export async function deleteWebinarPermanently(
     };
   }
 
+  if (!data) return { error: "O webinar mudou. Atualize a lista e tente novamente." };
   revalidatePath("/admin");
+  if (formData.get("fromList") === "1") return { ok: true };
   redirect("/admin");
 }
 
