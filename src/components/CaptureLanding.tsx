@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { getImageProps } from "next/image";
 import { ChristmasCapture } from "@/components/ChristmasCapture";
-import { isChristmasSessions, validTimeZone } from "@/lib/christmas-sessions";
+import { isChristmasSessions, PORTUGUESE_CHRISTMAS_TIMES, validTimeZone } from "@/lib/christmas-sessions";
 import { getRoomRenderTime } from "@/lib/public-webinar";
 import { SignupForm } from "@/components/SignupForm";
 import { leadTargets } from "@/components/WebinarTracking";
@@ -56,7 +56,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
       <SignupForm
         webinarId={webinar.id}
         language={webinar.language}
-        availableTimes={webinar.available_times}
+        availableTimes={webinar.slug === "especial-natal-s" ? PORTUGUESE_CHRISTMAS_TIMES : webinar.available_times}
         timezone={webinar.timezone}
         type={webinar.type}
         jitIntervalMinutes={webinar.jit_interval_minutes}
@@ -80,7 +80,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
       />
   );
 
-  if (isChristmas) return <ChristmasCapture signup={signup} />;
+  if (isChristmas) return <ChristmasCapture signup={signup} language={webinar.language} />;
 
   if (isOnboarding) {
     return (
