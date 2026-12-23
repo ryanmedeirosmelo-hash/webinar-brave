@@ -1,7 +1,7 @@
 "use server";
 
 import { attributeAB } from "@/lib/ab-attribution";
-import { isChristmasSessions, nextDailySessions } from "@/lib/christmas-sessions";
+import { isChristmasSessions, nextDailySessions, PORTUGUESE_CHRISTMAS_TIMES } from "@/lib/christmas-sessions";
 import { headers } from "next/headers";
 import { leadEventId } from "@/lib/lead-event";
 import { randomUUID } from "crypto";
@@ -303,7 +303,7 @@ export async function createRegistration(
     if (selected === "immediate") {
       scheduledStartAt = new Date(now + 27_000);
     } else {
-      const slot = nextDailySessions(webinar.available_times ?? [], webinar.timezone, now)
+      const slot = nextDailySessions(webinar.slug === "especial-natal-s" ? PORTUGUESE_CHRISTMAS_TIMES : webinar.available_times ?? [], webinar.timezone, now)
         .find(({ startMs }) => String(startMs) === selected);
       if (!slot) return { error: localizedRegistrationError("Este horário já passou. Escolha o próximo.", formData) };
       scheduledStartAt = new Date(slot.startMs);

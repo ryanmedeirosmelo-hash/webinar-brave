@@ -123,7 +123,7 @@ export function buildLeadWebhookPayload(
     ...phone,
     aula: new Date(startMs).toISOString(),
     aula_ts: String(startMs),
-    aula_label: aulaLabel(startMs, webinar.timezone, isChristmasSessions(webinar.slug)),
+    aula_label: aulaLabel(startMs, webinar.timezone, isChristmasSessions(webinar.slug) && webinar.slug !== "especial-natal-s"),
     turma: turma(startMs, webinar),
     fuso: webinar.timezone,
     inscrito_em: new Date(registration.createdAt).toISOString(),

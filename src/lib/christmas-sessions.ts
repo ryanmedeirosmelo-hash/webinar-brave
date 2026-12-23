@@ -1,7 +1,9 @@
 import { buildScheduledStartAt, zonedParts } from "./time";
 
+export const PORTUGUESE_CHRISTMAS_TIMES = ["16:00", "18:00", "22:00"];
+
 export function isChristmasSessions(slug: string | undefined): boolean {
-  return slug === "especial-de-navidad-sesiones" || slug === "especial-de-navidad-sesiones-api";
+  return slug === "especial-de-navidad-sesiones" || slug === "especial-de-navidad-sesiones-api" || slug === "especial-natal-s";
 }
 
 export function nextDailySessions(times: string[], timezone: string, now: number) {
