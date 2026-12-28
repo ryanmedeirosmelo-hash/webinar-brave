@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { webinarMetadata } from "@/lib/webinar-metadata";
 import { trackingConfigFor } from "@/lib/tracking";
 import { WebinarTracking } from "@/components/WebinarTracking";
@@ -25,6 +25,7 @@ export default async function CapturePage({
 }) {
   const { slug } = await params;
   const webinar = await getActiveSingleWebinar(slug);
+  if (!webinar && slug === "especial-de-navidad-sesiones") redirect("/captura/classe-protocolo-sesiones");
   if (!webinar) notFound();
 
   return (

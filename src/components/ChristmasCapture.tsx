@@ -2,14 +2,15 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import styles from "./ChristmasCapture.module.css";
 
-export function ChristmasCapture({ signup, language }: { signup: ReactNode; language: string }) {
+export function ChristmasCapture({ signup, language, slug }: { signup: ReactNode; language: string; slug: string }) {
+  const protocolo = slug === "classe-protocolo-sesiones";
   const pt = /^pt(?:-|$)/i.test(language);
   return (
     <div lang={pt ? "pt-BR" : "es"} className={styles.page}>
       <article className={styles.card}>
         <header className={styles.hero}>
           <p className={styles.kicker}>{pt ? "Aula online gratuita" : "Clase online gratuita"}</p>
-          <h1>{pt ? "Aula especial de " : "Clase especial de "}<em>{pt ? "Natal" : "Navidad"}</em></h1>
+          <h1>{protocolo ? "Clase especial " : pt ? "Aula especial de " : "Clase especial de "}<em>{protocolo ? "Protocolo Completo" : pt ? "Natal" : "Navidad"}</em></h1>
           <figure className={styles.portrait}>
             <Image
               src="/img-captura/navidad-guilherme.webp"
