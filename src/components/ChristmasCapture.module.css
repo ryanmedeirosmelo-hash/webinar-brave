@@ -314,3 +314,67 @@
     border-color: #d8e7db;
   }
 }
+
+/* Captura de fim de ano em português. */
+.fimDeAno {
+  --cap-ink: #10281c;
+  --cap-muted: #40574a;
+  --cap-line: #cce6d5;
+  --cap-placeholder: #73867a;
+  background: radial-gradient(ellipse at 0% 0%, #62c88b, transparent 55%), linear-gradient(145deg, #279a56, #0f5531);
+}
+
+.fimDeAno .card {
+  background: #f8fcf9;
+  box-shadow: 0 26px 64px #073c2450;
+}
+
+.fimDeAno .card::before {
+  height: 5px;
+  border: 0;
+  background: linear-gradient(90deg, #36a865, #e86426);
+}
+
+.fimDeAno .kicker {
+  border-color: #f6cadb;
+  background: #fbeaf2;
+  color: #a6255b;
+}
+
+.fimDeAno .hero h1 em {
+  color: #d6531b;
+}
+
+.fimDeAno .portrait {
+  background: #e9ddd5;
+  box-shadow: 0 13px 30px #174a2b30;
+}
+
+.fimDeAno .portrait img {
+  aspect-ratio: 1.15;
+  object-fit: cover;
+  object-position: center 22%;
+}
+
+.fimDeAno .portrait figcaption {
+  background: linear-gradient(transparent, #10281cdb);
+}
+
+.fimDeAno .enter {
+  background: #e85d20;
+  box-shadow: 0 8px 22px #bd531d35;
+}
+
+.fimDeAno .enter:hover:not(:disabled) {
+  background: #c84813;
+}
+
+@media (max-width: 740px) {
+  .fimDeAno .portrait img {
+    aspect-ratio: 1;
+  }
+
+  .fimDeAno .registration {
+    border-color: #d8e8dc;
+  }
+}
