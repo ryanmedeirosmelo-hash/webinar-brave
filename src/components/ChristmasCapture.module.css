@@ -269,3 +269,48 @@
     padding-top: 17px;
   }
 }
+
+/* Identidade da classe Protocolo Completo. */
+.protocol {
+  --cap-ink: #173b2d;
+  --cap-muted: #52685b;
+  --cap-line: #cbded1;
+  --cap-placeholder: #75857a;
+  background: radial-gradient(ellipse at top left, #eff8ef, transparent 58%), linear-gradient(145deg, #d9eee1, #b9d9c4);
+}
+
+.protocol .card {
+  background: #fff;
+  box-shadow: 0 26px 64px #254e3526;
+}
+
+.protocol .card::before {
+  height: 5px;
+  border: 0;
+  background: #176749;
+}
+
+.protocol .kicker {
+  border-color: #c9e0d0;
+  background: #eef7f0;
+  color: #176749;
+}
+
+.protocol .hero h1 em {
+  color: #176749;
+}
+
+.protocol .portrait {
+  background: #e3eae3;
+  box-shadow: 0 13px 30px #254e351a;
+}
+
+.protocol .portrait figcaption {
+  background: linear-gradient(transparent, #183b2edb);
+}
+
+@media (max-width: 740px) {
+  .protocol .registration {
+    border-color: #d8e7db;
+  }
+}
