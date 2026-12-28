@@ -80,7 +80,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
       />
   );
 
-  if (isChristmas) return <ChristmasCapture signup={signup} language={webinar.language} />;
+  if (isChristmas) return <ChristmasCapture signup={signup} language={webinar.language} slug={webinar.slug} />;
 
   if (isOnboarding) {
     return (

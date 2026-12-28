@@ -3,7 +3,7 @@ import { buildScheduledStartAt, zonedParts } from "./time";
 export const PORTUGUESE_CHRISTMAS_TIMES = ["16:00", "18:00"];
 
 export function isChristmasSessions(slug: string | undefined): boolean {
-  return slug === "especial-de-navidad-sesiones" || slug === "especial-de-navidad-sesiones-api" || slug === "especial-natal-s";
+  return slug === "especial-de-navidad-sesiones" || slug === "especial-de-navidad-sesiones-api" || slug === "especial-natal-s" || slug === "classe-protocolo-sesiones";
 }
 
 export function nextDailySessions(times: string[], timezone: string, now: number) {
