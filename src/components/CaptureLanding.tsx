@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { getImageProps } from "next/image";
 import { ChristmasCapture } from "@/components/ChristmasCapture";
-import { isChristmasSessions, PORTUGUESE_CHRISTMAS_TIMES, validTimeZone } from "@/lib/christmas-sessions";
+import { isChristmasSessions, isPortugueseChristmasWebinar, PORTUGUESE_CHRISTMAS_TIMES, validTimeZone } from "@/lib/christmas-sessions";
 import { getRoomRenderTime } from "@/lib/public-webinar";
 import { SignupForm } from "@/components/SignupForm";
 import { leadTargets } from "@/components/WebinarTracking";
@@ -39,7 +39,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
   // consultava um serviço externo (ipapi.co) só para pré-selecionar o DDI.
   const requestHeaders = await headers();
   const country = requestHeaders.get("x-vercel-ip-country")?.toLowerCase() ?? null;
-  const isChristmas = isChristmasSessions(webinar.slug);
+  const isChristmas = isChristmasSessions(webinar.slug, webinar.id);
   const isSpanish = /^es(?:-|$)/i.test(webinar.language);
   const heading = webinar.capture_title?.trim() || displayTitle(webinar.title);
   const body = webinar.description?.trim();
@@ -56,7 +56,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
       <SignupForm
         webinarId={webinar.id}
         language={webinar.language}
-        availableTimes={webinar.slug === "especial-natal-s" ? PORTUGUESE_CHRISTMAS_TIMES : webinar.available_times}
+        availableTimes={isPortugueseChristmasWebinar(webinar.id) ? PORTUGUESE_CHRISTMAS_TIMES : webinar.available_times}
         timezone={webinar.timezone}
         type={webinar.type}
         jitIntervalMinutes={webinar.jit_interval_minutes}
@@ -80,7 +80,7 @@ export async function CaptureLanding({ webinar }: { webinar: Webinar }) {
       />
   );
 
-  if (isChristmas) return <ChristmasCapture signup={signup} language={webinar.language} slug={webinar.slug} />;
+  if (isChristmas) return <ChristmasCapture signup={signup} language={webinar.language} slug={webinar.slug} webinarId={webinar.id} />;
 
   if (isOnboarding) {
     return (

@@ -108,7 +108,7 @@ export default async function WatchPage({ params, searchParams }: PageProps) {
         supportWhatsapp={supportWhatsAppNumber(webinar.integrations)}
         thankYouPath={`/obrigado/${webinar.slug}`}
         previewMode={previewMode}
-        calendarIcsHref={isChristmasSessions(webinar.slug) && !registration.phone ? null : `/agenda/${encodeURIComponent(token)}`}
+        calendarIcsHref={isChristmasSessions(webinar.slug, webinar.id) && !registration.phone ? null : `/agenda/${encodeURIComponent(token)}`}
         whatsappGroupUrl={whatsappGroupUrl(webinar.integrations)}
         justRegistered={justRegistered}
       />

@@ -1,10 +1,11 @@
 import "server-only";
-import { isChristmasSessions } from "@/lib/christmas-sessions";
+import { isChristmasSessions, isPortugueseChristmasWebinar } from "@/lib/christmas-sessions";
 
 import { COUNTRY_DIAL_CODES } from "@/lib/countries";
 import { zonedParts } from "@/lib/time";
 
 type WebinarWebhookConfig = {
+  id?: string;
   slug?: string;
   type: string;
   timezone: string;
@@ -123,7 +124,7 @@ export function buildLeadWebhookPayload(
     ...phone,
     aula: new Date(startMs).toISOString(),
     aula_ts: String(startMs),
-    aula_label: aulaLabel(startMs, webinar.timezone, isChristmasSessions(webinar.slug) && webinar.slug !== "especial-natal-s"),
+    aula_label: aulaLabel(startMs, webinar.timezone, isChristmasSessions(webinar.slug, webinar.id) && !isPortugueseChristmasWebinar(webinar.id)),
     turma: turma(startMs, webinar),
     fuso: webinar.timezone,
     inscrito_em: new Date(registration.createdAt).toISOString(),

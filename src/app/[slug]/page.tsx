@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isPortugueseChristmasWebinar } from "@/lib/christmas-sessions";
 import { CaptureLanding } from "@/components/CaptureLanding";
 import { LivePlayer } from "@/components/LivePlayer";
 import { RegisterGate } from "@/components/RegisterGate";
@@ -34,6 +35,10 @@ export default async function WebinarLandingPage({ params }: PageProps) {
   if (!webinar) notFound();
   const tracking = trackingConfigFor(webinar);
   const trackingScripts = <WebinarTracking config={tracking} scope={webinar.id} />;
+
+  if (isPortugueseChristmasWebinar(webinar.id)) {
+    return <main className="min-h-full">{trackingScripts}<CaptureLanding webinar={webinar} /></main>;
+  }
 
   // Fluxo RECORRENTE (aula-seg/aula-qui): exige cadastro (nome/email/telefone) pra
   // entrar, abre 8h antes, e guarda cache pra cair direto na sala nas próximas

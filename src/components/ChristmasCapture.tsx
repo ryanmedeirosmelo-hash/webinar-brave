@@ -1,11 +1,12 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { isPortugueseChristmasWebinar } from "@/lib/christmas-sessions";
 import styles from "./ChristmasCapture.module.css";
 
-export function ChristmasCapture({ signup, language, slug }: { signup: ReactNode; language: string; slug: string }) {
+export function ChristmasCapture({ signup, language, slug, webinarId }: { signup: ReactNode; language: string; slug: string; webinarId: string }) {
   const protocolo = slug === "classe-protocolo-sesiones";
   const pt = /^pt(?:-|$)/i.test(language);
-  const fimDeAno = slug === "especial-natal-s";
+  const fimDeAno = isPortugueseChristmasWebinar(webinarId);
   return (
     <div lang={pt ? "pt-BR" : "es"} className={protocolo || fimDeAno ? `${styles.page} ${styles.fimDeAno}` : styles.page}>
       <article className={styles.card}>

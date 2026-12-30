@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { PORTUGUESE_CHRISTMAS_WEBINAR_ID } from "@/lib/christmas-sessions";
 import { notFound, redirect } from "next/navigation";
 import { webinarMetadata } from "@/lib/webinar-metadata";
 import { trackingConfigFor } from "@/lib/tracking";
@@ -25,6 +27,10 @@ export default async function CapturePage({
 }) {
   const { slug } = await params;
   const webinar = await getActiveSingleWebinar(slug);
+  if (!webinar && slug === "especial-natal-s") {
+    const { data: renamed } = await supabaseAdmin().from("webinars").select("slug").eq("id", PORTUGUESE_CHRISTMAS_WEBINAR_ID).eq("status", "active").maybeSingle<{ slug: string }>();
+    if (renamed?.slug) redirect(`/captura/${encodeURIComponent(renamed.slug)}`);
+  }
   if (!webinar && slug === "especial-de-navidad-sesiones") redirect("/captura/classe-protocolo-sesiones");
   if (!webinar) notFound();
 
