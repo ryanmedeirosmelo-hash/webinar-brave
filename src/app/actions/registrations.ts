@@ -1,7 +1,7 @@
 "use server";
 
 import { attributeAB } from "@/lib/ab-attribution";
-import { isChristmasSessions, nextDailySessions, PORTUGUESE_CHRISTMAS_TIMES } from "@/lib/christmas-sessions";
+import { isChristmasSessions, isPortugueseChristmasWebinar, nextDailySessions, PORTUGUESE_CHRISTMAS_TIMES } from "@/lib/christmas-sessions";
 import { headers } from "next/headers";
 import { leadEventId } from "@/lib/lead-event";
 import { randomUUID } from "crypto";
@@ -276,7 +276,7 @@ export async function createRegistration(
     return { error: localizedRegistrationError("Webinar indisponível.", formData) };
   }
 
-  const isChristmas = isChristmasSessions(webinar.slug);
+  const isChristmas = isChristmasSessions(webinar.slug, webinar.id);
   const guestAccess = isChristmas && !formData.has("email");
   // O banco exige nome e e-mail; o acesso direto usa um endereço interno não entregável.
   const parsed = registrationSchema.omit({ date: true, time: true }).safeParse({
@@ -303,7 +303,7 @@ export async function createRegistration(
     if (selected === "immediate") {
       scheduledStartAt = new Date(now + 27_000);
     } else {
-      const slot = nextDailySessions(webinar.slug === "especial-natal-s" ? PORTUGUESE_CHRISTMAS_TIMES : webinar.available_times ?? [], webinar.timezone, now)
+      const slot = nextDailySessions(isPortugueseChristmasWebinar(webinar.id) ? PORTUGUESE_CHRISTMAS_TIMES : webinar.available_times ?? [], webinar.timezone, now)
         .find(({ startMs }) => String(startMs) === selected);
       if (!slot) return { error: localizedRegistrationError("Este horário já passou. Escolha o próximo.", formData) };
       scheduledStartAt = new Date(slot.startMs);
@@ -345,7 +345,7 @@ export async function createRegistration(
     referrer: formData.get("referrer")?.toString(),
     userAgent: formData.get("user_agent")?.toString(),
   });
-  const registrationWebinar = guestAccess && webinar.slug === "especial-natal-s"
+  const registrationWebinar = guestAccess && isPortugueseChristmasWebinar(webinar.id)
     ? {
         ...webinar,
         integrations: {
