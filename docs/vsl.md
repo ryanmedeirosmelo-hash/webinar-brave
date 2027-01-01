@@ -14,7 +14,7 @@ Hospeda vídeos de venda, entrega um player para qualquer página e mede o desem
    | `BUNNY_CDN_HOSTNAME` | `vz-….b-cdn.net`; se já existir para outra biblioteca, use `ID=host,ID=host` |
    | `VSL_API_TOKEN` | valor aleatório, por exemplo de `openssl rand -hex 32` |
 
-3. Aplique, em ordem, `20270101155116_vsl.sql` e `20270101170000_vsl_clicks.sql`, de `supabase/migrations/`. A segunda precisa estar no banco antes de publicar a versão com botões: sem ela, um lote com clique é recusado.
+3. Aplique, em ordem, `20270101155116_vsl.sql` e `20270101160937_vsl_clicks.sql`, de `supabase/migrations/`. A segunda precisa estar no banco antes de publicar a versão com botões: sem ela, um lote com clique é recusado.
 4. No painel, abra **VSL**, crie uma, envie o vídeo, cadastre o domínio da página e cole o código.
 
 Se a biblioteca do Bunny tiver "Allowed domains" preenchido, inclua nela os domínios das páginas e o do painel. Com "Block direct URL file access" ligado, o vídeo não toca.
