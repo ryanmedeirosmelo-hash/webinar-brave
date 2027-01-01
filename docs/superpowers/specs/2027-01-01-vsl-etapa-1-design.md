@@ -1,6 +1,6 @@
 # VSL — Etapa 1: player, coleta, analytics e API
 
-Data: 01/01/2027. Desenho aprovado em conversa; este documento aguarda revisão.
+Data: 01/01/2027. Desenho aprovado em conversa; especificação aprovada em 01/01/2027. Uso e publicação: [docs/vsl.md](../../vsl.md).
 
 ## Objetivo
 
@@ -81,7 +81,7 @@ Scripts feitos para o VTurb precisam trocar o seletor `vturb-smartplayer` por `v
 
 ### Envio
 
-Eventos: `viewed`, `started`, `paused`, `finished` e progresso em múltiplos de 5 segundos. `started` é emitido no primeiro play com som de cada carregamento e a cada reinício após o fim; retomar de uma pausa não conta.
+Eventos: `viewed`, `started`, `paused`, `finished` e progresso. `started` é emitido no primeiro play com som de cada carregamento e a cada reinício após o fim; retomar de uma pausa não conta.
 
 O player envia em lote a cada 10 segundos e ao pausar, terminar ou sair da página (`sendBeacon`). Cada evento tem UUID próprio; repetido é ignorado. Lote com falha volta para a fila (máximo de 200 eventos) e é reenviado com espera crescente. Falha na coleta nunca interrompe o vídeo.
 
@@ -89,14 +89,14 @@ O player envia em lote a cada 10 segundos e ao pausar, terminar ou sair da pági
 
 O coletor limita o corpo a 32 KB e 50 eventos, confere player, domínio, tipos e UUIDs, e limita a posição à duração do vídeo. O horário é o do servidor, ajustado pela idade do evento informada pelo player, limitada a 5 minutos. Robôs reconhecidos pelo user-agent são descartados.
 
-Parâmetros da URL são gravados na primeira visualização da sessão: até 30 chaves, 200 caracteres por valor. Chaves de dados pessoais (`email`, `phone`, `telefone`, `name`, `nome`, `cpf` e variações) são descartadas. O IP não é gravado. País vem dos cabeçalhos da hospedagem.
+Parâmetros da URL são gravados com a sessão: até 30 chaves, 200 caracteres por valor. Se a pessoa volta na mesma sessão com outro valor, vale o último, como no VTurb. Chaves de dados pessoais (`email`, `phone`, `telefone`, `name`, `nome`, `cpf` e variações) são descartadas. O IP não é gravado. País vem dos cabeçalhos da hospedagem e é gravado pelo nome em inglês (`Brazil`), como no VTurb.
 
 ## Banco
 
 | Tabela | Conteúdo |
 |---|---|
 | `vsl_players` | `id`, nome, provedor e ID do vídeo, playlist, duração, pitch, configurações, domínios, situação, datas |
-| `vsl_sessions` | sessão, player, dispositivo, domínio, parâmetros, país, aparelho, sistema, navegador, maior posição (múltiplo de 5), início, última atividade |
+| `vsl_sessions` | sessão, player, dispositivo, domínio, parâmetros, país, aparelho, sistema, navegador, maior posição em segundos, início, última atividade |
 | `vsl_events` | UUID do evento, player, sessão, dispositivo, tipo, posição, horário |
 | `vsl_api_usage` | chamadas da API por minuto |
 
@@ -108,8 +108,8 @@ A maior posição só aumenta. Progresso atualiza a sessão e não cria linha em
 |---|---|
 | `total_*` / `_session_uniq` / `_device_uniq` | Eventos / sessões distintas / dispositivos distintos no período |
 | `play_rate` | Plays por dispositivo ÷ visualizações por dispositivo × 100 |
-| `engagement_rate` | Média da maior posição das sessões com play ÷ duração × 100 |
-| `total_over_pitch` / `total_under_pitch` | Sessões com play que chegaram / não chegaram ao pitch |
+| `engagement_rate` | Média da maior posição das sessões com play, em passos de 5 segundos, ÷ duração × 100 |
+| `total_over_pitch` / `total_under_pitch` | Sessões com play que chegaram / não chegaram ao pitch, pelo segundo exato |
 | `over_pitch_rate` | Chegaram ÷ (chegaram + não chegaram) × 100; 100 quando há sessões e o pitch é 0 |
 | Ao vivo | Sessões com atividade na janela, 1 minuto por padrão |
 

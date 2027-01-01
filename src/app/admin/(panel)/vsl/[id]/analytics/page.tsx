@@ -155,10 +155,8 @@ export default async function VslAnalyticsPage({ params, searchParams }: { param
               {Object.entries(range).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
               <select name="origem" aria-label="Parâmetro da URL" defaultValue={data.source.key} key={data.source.key} className={`${input} !w-auto !py-2`}>{data.source.keys.map((k) => <option key={k}>{k}</option>)}</select>
               <button className={`${secondary} !py-2`}>Ver</button></form>} />
-          <div className="grid gap-6 xl:grid-cols-2">
-            <Breakdown title="Aparelhos" rows={data.devices} duration={duration} pitch={pitch} label={(v) => DEVICES[v] ?? "Não identificado"} />
-            <Breakdown title="Países" rows={data.countries} duration={duration} pitch={pitch} label={(v) => countries.get(v) ?? "Não identificado"} />
-          </div>
+          <Breakdown title="Aparelhos" rows={data.devices} duration={duration} pitch={pitch} label={(v) => DEVICES[v] ?? "Não identificado"} />
+          <Breakdown title="Países" rows={data.countries} duration={duration} pitch={pitch} label={(v) => countries.get(v) ?? "Não identificado"} />
         </div>
       )}
     </div>

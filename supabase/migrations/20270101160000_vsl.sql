@@ -105,12 +105,13 @@ begin
 end;
 $$;
 
--- Dimensões de uma sessão.
+-- Dimensões de uma sessão. Sem SET, para o Postgres embutir a função na consulta em vez de
+-- chamá-la linha a linha; não cita tabelas e as consultas que a usam já fixam o search_path.
 --   none:   uma linha vazia (sem agrupamento)
 --   field:  uma linha por chave pedida; sem valor vira texto vazio
 --   params: uma linha por parâmetro de URL presente (p_keys nulo = todos)
 create function public.vsl_dims(s public.vsl_sessions, p_keys text[], p_group text)
-returns table(key text, value text) language sql stable security invoker set search_path = '' as $$
+returns table(key text, value text) language sql stable security invoker as $$
   select '', '' where p_group = 'none'
   union all
   select k, coalesce(case k when 'country' then s.country when 'device_type' then s.device_type
@@ -126,25 +127,34 @@ $$;
 create function public.vsl_stats(p_player text, p_start timestamptz, p_end timestamptz, p_pitch integer,
   p_max integer, p_tz text default 'UTC', p_by_day boolean default false,
   p_keys text[] default null, p_group text default 'none')
-returns jsonb language sql stable security invoker set search_path = '' as $$
+returns jsonb language sql stable security invoker
+set search_path = '' set jit = off set work_mem = '32MB' as $$
   with dims as materialized (
     select s.session_id, s.created_at, s.started, s.max_position, d.key, d.value
     from public.vsl_sessions s cross join lateral public.vsl_dims(s, p_keys, p_group) d
     where s.player_id = p_player and s.created_at < p_end and s.last_seen_at >= p_start
-  ), ev as (
+  ), per_session as (
+    -- Agregar por sessão e depois por aparelho evita seis count(distinct), que ordenam tudo.
     select case when p_by_day then (e.occurred_at at time zone p_tz)::date end as day, d.key, d.value,
+      e.device_id, e.session_id,
       count(*) filter (where e.type = 'viewed') as viewed,
-      count(distinct e.session_id) filter (where e.type = 'viewed') as viewed_session,
-      count(distinct e.device_id) filter (where e.type = 'viewed') as viewed_device,
       count(*) filter (where e.type = 'started') as started,
-      count(distinct e.session_id) filter (where e.type = 'started') as started_session,
-      count(distinct e.device_id) filter (where e.type = 'started') as started_device,
-      count(*) filter (where e.type = 'finished') as finished,
-      count(distinct e.session_id) filter (where e.type = 'finished') as finished_session,
-      count(distinct e.device_id) filter (where e.type = 'finished') as finished_device
+      count(*) filter (where e.type = 'finished') as finished
     from public.vsl_events e join dims d on d.session_id = e.session_id
-    where e.player_id = p_player and e.occurred_at >= p_start and e.occurred_at < p_end
-    group by 1, 2, 3
+    where e.player_id = p_player and e.occurred_at >= p_start and e.occurred_at < p_end and e.type <> 'paused'
+    group by 1, 2, 3, 4, 5
+  ), per_device as (
+    select day, key, value, device_id,
+      sum(viewed) as viewed, count(*) filter (where viewed > 0) as viewed_session,
+      sum(started) as started, count(*) filter (where started > 0) as started_session,
+      sum(finished) as finished, count(*) filter (where finished > 0) as finished_session
+    from per_session group by 1, 2, 3, 4
+  ), ev as (
+    select day, key, value,
+      sum(viewed) as viewed, sum(viewed_session) as viewed_session, count(*) filter (where viewed > 0) as viewed_device,
+      sum(started) as started, sum(started_session) as started_session, count(*) filter (where started > 0) as started_device,
+      sum(finished) as finished, sum(finished_session) as finished_session, count(*) filter (where finished > 0) as finished_device
+    from per_device group by 1, 2, 3
   ), watched as (
     select case when p_by_day then (d.created_at at time zone p_tz)::date end as day, d.key, d.value,
       count(*) filter (where d.max_position <= p_max) as watched_sessions,
@@ -169,7 +179,8 @@ $$;
 -- Onde cada sessão parou, em passos de 5 segundos.
 create function public.vsl_timed(p_player text, p_start timestamptz, p_end timestamptz, p_max integer,
   p_tz text default 'UTC', p_by_day boolean default false, p_keys text[] default null, p_group text default 'none')
-returns jsonb language sql stable security invoker set search_path = '' as $$
+returns jsonb language sql stable security invoker
+set search_path = '' set jit = off set work_mem = '32MB' as $$
   select coalesce(jsonb_agg(to_jsonb(t) order by t.day, t.value, t.timed), '[]'::jsonb) from (
     select case when p_by_day then (s.created_at at time zone p_tz)::date end as day, d.key, d.value,
       s.max_position / 5 * 5 as timed, count(*) as total
@@ -182,7 +193,8 @@ $$;
 
 create function public.vsl_event_totals(p_events text[], p_start timestamptz, p_end timestamptz,
   p_player text default null, p_tz text default 'UTC', p_by_player boolean default false, p_by_day boolean default false)
-returns jsonb language sql stable security invoker set search_path = '' as $$
+returns jsonb language sql stable security invoker
+set search_path = '' set jit = off set work_mem = '32MB' as $$
   select coalesce(jsonb_agg(to_jsonb(t) order by t.day, t.event, t.total desc, t.player_id), '[]'::jsonb) from (
     select case when p_by_day then (e.occurred_at at time zone p_tz)::date end as day,
       case when p_by_player then e.player_id end as player_id, e.type as event,

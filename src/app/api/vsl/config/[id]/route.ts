@@ -7,8 +7,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   const { id } = await context.params;
   const origin = request.headers.get("origin");
   // Navegadores omitem Origin em GET da mesma origem: nesse caso vale o Referer.
-  const host = originHost(origin ?? request.headers.get("referer"));
-  const own = originHost(`http://${request.headers.get("host")}`);
+  const source = origin ?? request.headers.get("referer");
+  const host = originHost(source);
+  // Painel e página de prévia. Compara com a porta: outro serviço no mesmo host não conta.
+  const own = host !== null && new URL(source!).host === request.headers.get("host")?.toLowerCase();
   const reply = (body: unknown, status: number) => Response.json(body, {
     status,
     headers: {
@@ -23,7 +25,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     .eq("id", id).is("archived_at", null).maybeSingle();
   if (error) return reply({ error: "unavailable" }, 503);
   if (!data) return reply({ error: "not_found" }, 404);
-  if (!host || (host !== own && !domainAllowed(host, data.domains))) return reply({ error: "domain_not_allowed" }, 403);
+  if (!host || (!own && !domainAllowed(host, data.domains))) return reply({ error: "domain_not_allowed" }, 403);
   if (data.status !== "ready" || !data.playlist_url) return reply({ error: "not_ready" }, 409);
 
   const config: VslPublicConfig = {

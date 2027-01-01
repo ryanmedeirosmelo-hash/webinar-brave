@@ -19,6 +19,23 @@ const ICON = {
 };
 const svg = (name: keyof typeof ICON) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 
+let hlsScript: Promise<typeof HlsType> | null = null;
+/** Script comum em vez de import(): módulos de outra origem exigiriam CORS no arquivo. */
+function loadHls(): Promise<typeof HlsType> {
+  hlsScript ??= new Promise<typeof HlsType>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = BASE + "hls.js";
+    script.onload = () => {
+      const loaded = (window as unknown as { __vslHls?: { default: typeof HlsType } }).__vslHls;
+      if (loaded) resolve(loaded.default);
+      else reject(new Error("hls.js"));
+    };
+    script.onerror = () => { hlsScript = null; script.remove(); reject(new Error("hls.js")); };
+    document.head.append(script);
+  });
+  return hlsScript;
+}
+
 const clock = (total: number) => {
   const s = Math.max(0, Math.floor(total || 0));
   const two = (n: number) => String(n).padStart(2, "0");
@@ -144,12 +161,13 @@ class VslPlayer extends HTMLElement {
     }
     this.buildControls();
     this.listen();
-    await this.load();
+    if (!(await this.load())) return;
     this.emit("player:ready");
     this.open();
   }
 
-  private async load() {
+  /** Liga a fonte ao vídeo. false = já mostrou o erro ao visitante. */
+  private async load(): Promise<boolean> {
     const { playlist, poster } = this.config!;
     const video = this.video;
     video.playsInline = true;
@@ -160,14 +178,14 @@ class VslPlayer extends HTMLElement {
     const native = video.canPlayType("application/vnd.apple.mpegurl") !== "" && /Apple/.test(navigator.vendor);
     if (!isHls || native) {
       video.src = playlist;
-      return;
+      return true;
     }
     try {
-      const { default: Hls } = (await import(/* @vite-ignore */ BASE + "hls.js")) as { default: typeof HlsType };
-      if (!this.isConnected) return;
+      const Hls = await loadHls();
+      if (!this.isConnected) return false;
       if (!Hls.isSupported()) {
         video.src = playlist;
-        return;
+        return true;
       }
       const hls = new Hls({ capLevelToPlayerSize: true });
       this.hls = hls;
@@ -180,8 +198,10 @@ class VslPlayer extends HTMLElement {
       });
       hls.loadSource(playlist);
       hls.attachMedia(video);
+      return true;
     } catch {
       this.failed();
+      return false;
     }
   }
 
@@ -191,7 +211,7 @@ class VslPlayer extends HTMLElement {
       this.recoveries = 0;
       this.hls?.destroy();
       this.hls = null;
-      void this.load().then(() => this.begin(at));
+      void this.load().then((ok) => { if (ok) void this.begin(at); });
     });
   }
 
