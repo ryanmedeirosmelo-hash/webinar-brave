@@ -62,3 +62,6 @@ next-env.d.ts
 
 !/deploy/estudio/.env.chrome.example
 /deploy/estudio/node_modules/
+
+# player de VSL (gerado no build por scripts/build-vsl-player.mjs)
+/public/vsl/
