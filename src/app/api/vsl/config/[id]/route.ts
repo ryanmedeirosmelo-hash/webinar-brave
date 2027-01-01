@@ -1,0 +1,34 @@
+import type { NextRequest } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { domainAllowed, originHost } from "@/lib/vsl/collect";
+import { readSettings, type VslPublicConfig } from "@/lib/vsl/settings";
+
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const { id } = await context.params;
+  const origin = request.headers.get("origin");
+  // Navegadores omitem Origin em GET da mesma origem: nesse caso vale o Referer.
+  const host = originHost(origin ?? request.headers.get("referer"));
+  const own = originHost(`http://${request.headers.get("host")}`);
+  const reply = (body: unknown, status: number) => Response.json(body, {
+    status,
+    headers: {
+      Vary: "Origin", "Cache-Control": "private, no-store",
+      ...(originHost(origin) ? { "Access-Control-Allow-Origin": origin! } : {}),
+    },
+  });
+  if (!/^[0-9a-f]{24}$/.test(id)) return reply({ error: "not_found" }, 404);
+
+  const { data, error } = await supabaseAdmin().from("vsl_players")
+    .select("id,playlist_url,duration,aspect_ratio,pitch_time,settings,domains,status")
+    .eq("id", id).is("archived_at", null).maybeSingle();
+  if (error) return reply({ error: "unavailable" }, 503);
+  if (!data) return reply({ error: "not_found" }, 404);
+  if (!host || (host !== own && !domainAllowed(host, data.domains))) return reply({ error: "domain_not_allowed" }, 403);
+  if (data.status !== "ready" || !data.playlist_url) return reply({ error: "not_ready" }, 409);
+
+  const config: VslPublicConfig = {
+    id: data.id, playlist: data.playlist_url, duration: data.duration, aspect: Number(data.aspect_ratio),
+    pitch: data.pitch_time, settings: readSettings(data.settings),
+  };
+  return reply(config, 200);
+}
