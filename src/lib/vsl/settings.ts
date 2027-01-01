@@ -24,7 +24,7 @@ export function readSettings(raw: unknown): VslSettings {
 
 /** O que a rota de configuração entrega ao player. */
 export type VslPublicConfig = {
-  id: string; playlist: string; duration: number; aspect: number; pitch: number; settings: VslSettings;
+  id: string; playlist: string; poster: string | null; duration: number; aspect: number; pitch: number; settings: VslSettings;
 };
 
 /** "12:30" ou "1:02:30" → segundos. Vazio → 0. Inválido → null. */
