@@ -1,6 +1,6 @@
 # VSL
 
-Hospeda vídeos de venda, entrega um player para qualquer página e mede o desempenho. A API de leitura segue o contrato da Analytics API v1 do VTurb. Regras e decisões: [especificação da etapa 1](superpowers/specs/2027-01-01-vsl-etapa-1-design.md).
+Hospeda vídeos de venda, entrega um player para qualquer página e mede o desempenho. A API de leitura segue o contrato da Analytics API v1 do VTurb. Regras e decisões: especificações da [etapa 1](superpowers/specs/2027-01-01-vsl-etapa-1-design.md) e da [etapa 2](superpowers/specs/2027-01-01-vsl-etapa-2-design.md).
 
 ## Colocar no ar
 
@@ -14,7 +14,7 @@ Hospeda vídeos de venda, entrega um player para qualquer página e mede o desem
    | `BUNNY_CDN_HOSTNAME` | `vz-….b-cdn.net`; se já existir para outra biblioteca, use `ID=host,ID=host` |
    | `VSL_API_TOKEN` | valor aleatório, por exemplo de `openssl rand -hex 32` |
 
-3. Aplique `supabase/migrations/20270101155116_vsl.sql`. Ela só cria objetos novos.
+3. Aplique, em ordem, `20270101155116_vsl.sql` e `20270101170000_vsl_clicks.sql`, de `supabase/migrations/`. A segunda precisa estar no banco antes de publicar a versão com botões: sem ela, um lote com clique é recusado.
 4. No painel, abra **VSL**, crie uma, envie o vídeo, cadastre o domínio da página e cole o código.
 
 Se a biblioteca do Bunny tiver "Allowed domains" preenchido, inclua nela os domínios das páginas e o do painel. Com "Block direct URL file access" ligado, o vídeo não toca.
@@ -32,9 +32,27 @@ curl -X POST 'https://SEU-DOMINIO/api/vsl/analytics/sessions/stats_by_day' \
   -d '{"player_id":"ID","start_date":"2027-01-01 00:00:00","end_date":"2027-01-07 23:59:59","timezone":"America/Sao_Paulo"}'
 ```
 
-Cliques, conversões e valores vêm zerados até a etapa 2. O limite é de 120 chamadas por minuto.
+Conversões e valores vêm zerados até as vendas da Hotmart serem ligadas. O limite é de 120 chamadas por minuto.
 
 Pontos em que a documentação do VTurb não é conclusiva, a conferir com respostas reais: `/sessions/stats_by_field` e `_by_day` (usamos lista, com taxas numéricas), os valores de `device_type` (`mobile`, `desktop`, `tablet`) e `leaderboard_name`.
+
+## Botões e cliques
+
+Em **Configurar → Botões de compra**, cada VSL aceita até três botões, dentro ou abaixo do vídeo, e um seletor de conteúdo oculto. Para esconder um trecho da página até a oferta:
+
+```html
+<div class="oferta" style="display:none">Preço e garantia</div>
+```
+
+Contam como clique os botões da VSL, os links da página para `pay.hotmart.com` e qualquer elemento com a classe `vsl-click`. A classe `vsl-ignore` exclui um elemento. Checkout em iframe ou pop-up da Hotmart não é alcançado. No iPhone, a tela cheia é do próprio sistema e não mostra o botão de dentro do vídeo.
+
+No clique, o link recebe as UTMs da página e um código `vsl_PLAYER_SESSÃO_SEGUNDO` no parâmetro de `VSL_CONVERSION_PARAM` (`xcod` por padrão). Se o link já usa esse parâmetro, o valor dele fica. Quando a página monta o link por código, use:
+
+```js
+location.href = document.querySelector("vsl-player").urlUpdater("https://pay.hotmart.com/…");
+```
+
+Nesse caso, coloque a classe `vsl-click` no elemento clicado para contar o clique.
 
 ## Eventos na página
 
@@ -46,7 +64,7 @@ document.querySelector("vsl-player").addEventListener("pitch:time", () => {
 });
 ```
 
-Métodos: `play()`, `pause()`, `seek(segundos)`, `fullscreen()`. Propriedades: `currentTime`, `duration`, `paused`, `volume`.
+Métodos: `play()`, `pause()`, `seek(segundos)`, `fullscreen()`, `urlUpdater(url)`. Propriedades: `conversionKey`, `currentTime`, `duration`, `paused`, `volume`.
 
 ## Desenvolvimento
 

@@ -43,6 +43,7 @@ const base = { player_id: A, start_date: "2026-09-01 00:00:00", end_date: "2026-
 before(async () => {
   await db.exec("create role anon; create role authenticated; create role service_role;");
   await db.exec(readFileSync(new URL("../supabase/migrations/20270101155116_vsl.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../supabase/migrations/20270101170000_vsl_clicks.sql", import.meta.url), "utf8"));
   await db.query(`insert into public.vsl_players(id,name,status,duration,pitch_time,created_at) values
     ($1,'Black Friday VSL','ready',100,62,'2026-08-31T15:00:00Z'),
     ($2,'Évora 50%','ready',200,0,'2026-08-20T15:00:00Z')`, [A, B]);
@@ -227,4 +228,27 @@ test("acesso público negado a tabelas e funções", async () => {
     (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'
       and (not c.relrowsecurity or has_table_privilege('anon',c.oid,'select') or has_table_privilege('authenticated',c.oid,'insert'))) as tb`);
   assert.deepEqual(rows[0], { fn: 0, tb: 0 });
+});
+
+test("cliques: totais, por dia, por segundo e por origem", async () => {
+  // Período próprio, para não mudar os números acima. 02:30Z do dia 11 = dia 10 em São Paulo.
+  await collect(A, 50, 50, { utm_source: "meta" }, [["viewed", 0, "2026-09-10T12:00:00Z"], ["started", 0, "2026-09-10T12:00:01Z"],
+    ["clicked", 62, "2026-09-10T12:01:10Z"], ["clicked", 62, "2026-09-10T12:01:12Z", 777]]);
+  await collect(A, 50, 50, {}, [["clicked", 62, "2026-09-10T12:01:12Z", 777]]);
+  await collect(A, 51, 50, { utm_source: "meta" }, [["viewed", 0, "2026-09-11T02:29:00Z"], ["clicked", 0, "2026-09-11T02:30:00Z"]]);
+  await collect(A, 52, 52, { utm_source: "google" }, [["viewed", 0, "2026-09-11T12:00:00Z"], ["started", 0, "2026-09-11T12:00:01Z"], ["clicked", 70, "2026-09-11T12:02:00Z"]]);
+  const at = { player_id: A, start_date: "2026-09-10 00:00:00", end_date: "2026-09-11 23:59:59", timezone: SP };
+  const clicks = (r) => [r.total_clicked, r.total_clicked_session_uniq, r.total_clicked_device_uniq];
+  assert.deepEqual(clicks(await post("sessions/stats", at)), [4, 3, 2]);
+  assert.deepEqual((await post("sessions/stats_by_day", at)).map((r) => [r.date_key, ...clicks(r)]), [["2026-09-10", 3, 2, 1], ["2026-09-11", 1, 1, 1]]);
+  const origin = await post("traffic_origin/stats", { ...at, query_key: "utm_source", video_duration: 100 });
+  assert.deepEqual(origin.map((r) => [r.grouped_field, ...clicks(r)]), [["meta", 3, 2, 1], ["google", 1, 1, 1]]);
+  assert.deepEqual(await post("clicks/total_by_company_timed", at), [{ timed: 0, total_users: 1 }, { timed: 62, total_users: 2 }, { timed: 70, total_users: 1 }]);
+  assert.deepEqual(await post("clicks/total_by_company_day", at), {
+    events_by_day: [{ day: "2026-09-10", total: 3, total_uniq_device: 1, total_uniq_session: 2 }, { day: "2026-09-11", total: 1, total_uniq_device: 1, total_uniq_session: 1 }],
+    total_events: 4, total_uniq_device_events: 2, total_uniq_session_events: 3,
+  });
+  assert.deepEqual(await post("events/total_by_company", { events: ["clicked"], player_id: A, start_date: "2026-09-10", end_date: "2026-09-12" }),
+    [{ event: "clicked", total: 4, total_uniq_sessions: 3, total_uniq_device: 2 }]);
+  assert.deepEqual(await post("clicks/total_by_company_timed", { ...at, player_id: GONE }), []);
 });

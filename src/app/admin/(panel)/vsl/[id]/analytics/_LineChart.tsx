@@ -14,6 +14,8 @@ type Props = {
   max?: number;
   marker?: { index: number; label: string };
   area?: boolean;
+  /** Barras em vez de linha: contagens isoladas em cada posição. Só a primeira série. */
+  bars?: boolean;
 };
 const H = 260, TOP = 26, BOTTOM = 28, LEFT = 46, RIGHT = 14;
 
@@ -23,7 +25,7 @@ function niceMax(value: number): number {
   return [1, 2, 4, 5, 8, 10].map((n) => n * base).find((n) => n >= value && (n / 4) % 1 === 0) ?? 10 * base;
 }
 
-export function LineChart({ title, labels, axis, series, unit, max, marker, area }: Props) {
+export function LineChart({ title, labels, axis, series, unit, max, marker, area, bars }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const tipId = useId();
   const [width, setWidth] = useState(720);
@@ -78,7 +80,10 @@ export function LineChart({ title, labels, axis, series, unit, max, marker, area
           {marker && <g><line x1={x(marker.index)} x2={x(marker.index)} y1={TOP} y2={H - BOTTOM} stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="6 4" />
             <text x={x(marker.index) + (marker.index > last / 2 ? -6 : 6)} y={TOP - 10} textAnchor={marker.index > last / 2 ? "end" : "start"} fontSize={12} fill="#cbd5e1">{marker.label}</text></g>}
           {area && last > 0 && <path d={`${line(series[0].values)}L${x(last)} ${y(0)}L${x(0)} ${y(0)}Z`} fill={series[0].color} opacity={0.1} />}
-          {series.map((s) => last > 0
+          {bars ? series[0].values.map((v, i) => {
+            const w = Math.min(16, Math.max(2, (width - LEFT - RIGHT) / Math.max(last, 1) - 2));
+            return v > 0 && <rect key={i} x={x(i) - w / 2} y={y(v)} width={w} height={y(0) - y(v)} rx={Math.min(3, w / 3)} fill={series[0].color} />;
+          }) : series.map((s) => last > 0
             ? <path key={s.name} d={line(s.values)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             : <circle key={s.name} cx={x(0)} cy={y(s.values[0] ?? 0)} r={4} fill={s.color} stroke="#0b1220" strokeWidth={2} />)}
           {at !== null && <g><line x1={x(at)} x2={x(at)} y1={TOP} y2={H - BOTTOM} stroke="#64748b" />

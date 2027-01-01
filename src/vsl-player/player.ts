@@ -1,6 +1,7 @@
 // <vsl-player id="vsl-PLAYER_ID">: player de VSL que roda em qualquer página.
 import type HlsType from "hls.js";
 import type { VslPublicConfig } from "../lib/vsl/settings";
+import { checkoutUrl, conversionKey } from "./checkout";
 import { CSS } from "./style";
 import { store, Tracker } from "./tracker";
 
@@ -59,12 +60,45 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
+/** Checkouts cujos links na página contam como clique mesmo sem marcação. */
+const CHECKOUT_HOSTS = ["pay.hotmart.com"];
+type Timed = { at: number | "pitch"; keep: boolean };
+
+/** Players desta página que registram métricas; o último a tocar recebe os cliques da página. */
+const players = new Set<VslPlayer>();
+let latest: VslPlayer | null = null;
+const setLatest = (player: VslPlayer) => { latest = player; };
+
+/** Um único ouvinte no documento alcança também links que a página inserir depois. */
+function onPageClick(event: MouseEvent) {
+  if (event.type === "auxclick" && event.button !== 1) return;
+  const path = event.composedPath().filter((n): n is Element => n instanceof Element);
+  if (path.some((n) => n.classList.contains("vsl-ignore"))) return;
+  const link = path.find((n): n is HTMLAnchorElement => n instanceof HTMLAnchorElement && n.hasAttribute("href"));
+  const web = !!link && /^https?:$/.test(link.protocol);
+  const inside = path.find((n): n is VslPlayer => n instanceof VslPlayer);
+  const ours = !!inside && !!link?.classList.contains("cta");
+  const marked = path.some((n) => n.classList.contains("vsl-click"));
+  if (!ours && !marked && !(web && CHECKOUT_HOSTS.includes(link.hostname))) return;
+  const player = inside ?? latest ?? players.values().next().value;
+  if (!player) return;
+  if (web) link.href = player.urlUpdater(link.href);
+  // O menu "abrir em nova aba" não avisa se foi usado: leva o código, mas não conta.
+  if (event.type !== "contextmenu") player.clicked(ours && link?.target === "_blank");
+}
+for (const type of ["click", "auxclick", "contextmenu"] as const) document.addEventListener(type, onPageClick, true);
+
 class VslPlayer extends HTMLElement {
   config: VslPublicConfig | null = null;
   private readonly root = this.attachShadow({ mode: "open" });
   private readonly video = document.createElement("video");
   private readonly surface = element("button", "surface", "Assistir ao vídeo");
   private readonly overlay = element("div", "overlay");
+  private readonly stage = element("div", "stage");
+  private readonly inside = element("div", "inside");
+  private readonly below = element("div", "below");
+  /** Botões e conteúdo da página que ainda esperam o momento de aparecer. */
+  private waiting: (Timed & { show: () => void })[] = [];
   private hls: HlsType | null = null;
   private tracker: Tracker | null = null;
   private booted = false;
@@ -91,6 +125,29 @@ class VslPlayer extends HTMLElement {
     this.video.volume = Math.min(1, Math.max(0, value));
     if (value > 0 && !this.preview) this.video.muted = false;
   }
+
+  /** Código que liga uma venda a esta visita. Vazio até o player carregar e na prévia. */
+  get conversionKey() {
+    if (!this.config || !this.tracker) return "";
+    return conversionKey(this.config.id, this.tracker.session, this.watchedSecond);
+  }
+  /** Devolve o endereço com o código da venda e as UTMs da página. */
+  urlUpdater(url: string): string {
+    const key = this.conversionKey;
+    if (!key) return url;
+    try {
+      return checkoutUrl(new URL(url, location.href).href, this.config!.param, key, location.search);
+    } catch {
+      return url;
+    }
+  }
+  /** Registra um clique de compra. Envia na hora: a pessoa está saindo da página. */
+  clicked(opensTab = false) {
+    this.tracker?.track("clicked", this.watchedSecond);
+    this.tracker?.flush(true);
+    if (opensTab) this.pause();
+  }
+  private get watchedSecond() { return this.preview ? 0 : Math.floor(this.video.currentTime); }
 
   play() {
     if (this.preview) return this.begin(0);
@@ -120,6 +177,8 @@ class VslPlayer extends HTMLElement {
       if (this.isConnected) return;
       this.video.pause();
       this.tracker?.stop();
+      players.delete(this);
+      if (latest === this) latest = null;
       this.hls?.destroy();
       this.tracker = null;
       this.hls = null;
@@ -134,7 +193,9 @@ class VslPlayer extends HTMLElement {
   private async boot() {
     const style = document.createElement("style");
     style.textContent = CSS;
-    this.root.replaceChildren(style, this.video, this.surface, this.overlay);
+    this.stage.replaceChildren(this.video, this.surface, this.overlay, this.inside);
+    this.root.replaceChildren(style, this.stage, this.below);
+    this.inside.hidden = true;
     let config: VslPublicConfig;
     try {
       const response = await fetch(`${API}config/${encodeURIComponent(this.playerId)}`, { credentials: "omit" });
@@ -158,8 +219,10 @@ class VslPlayer extends HTMLElement {
       this.tracker = new Tracker(`${API}collect`, config.id, () => this.takeProgress());
       this.tracker.track("viewed", 0);
       this.tracker.flush();
+      players.add(this);
     }
     this.buildControls();
+    this.buildOffer();
     this.listen();
     if (!(await this.load())) return;
     this.emit("player:ready");
@@ -267,6 +330,8 @@ class VslPlayer extends HTMLElement {
   private onPlaying() {
     if (this.preview || this.announced) return;
     this.announced = true;
+    this.inside.hidden = false;
+    if (this.tracker) setLatest(this);
     this.surface.setAttribute("aria-label", "Pausar vídeo");
     this.emit("video:play");
     if (!this.counted) {
@@ -332,12 +397,89 @@ class VslPlayer extends HTMLElement {
     this.second = second;
     this.emit("video:timeupdate", { time });
     if (this.counted && second % 5 === 0) store.set(this.resumeKey, String(second));
+    this.showDue(time);
     const pitch = this.config!.pitch;
     if (!this.pitched && pitch > 0 && time >= pitch) {
       this.pitched = true;
       this.emit("pitch:time");
     }
     this.refreshControls();
+  }
+
+  // ── Oferta: botões e conteúdo da página ──────────────────────────────────
+
+  private buildOffer() {
+    const { settings, aspect } = this.config!;
+    this.waiting = [];
+    this.inside.replaceChildren();
+    this.below.replaceChildren();
+    for (const button of settings.buttons) {
+      const link = element("a", button.pulse ? "cta pulse" : "cta");
+      link.textContent = button.text;
+      link.href = button.url;
+      if (button.newTab) { link.target = "_blank"; link.rel = "noopener"; }
+      link.style.setProperty("--cta", button.color);
+      link.style.setProperty("--cta-ink", button.textColor);
+      link.hidden = true;
+      (button.place === "inside" ? this.inside : this.below).append(link);
+      this.waiting.push({ at: button.at, keep: button.keep, show: () => { link.hidden = false; } });
+    }
+    if (this.below.childElementCount) {
+      // O código colado na página fixa a proporção do elemento; ela passa para o vídeo, e os botões ganham espaço.
+      this.stage.style.aspectRatio = String(aspect);
+      this.stage.classList.add("sized");
+      this.style.setProperty("aspect-ratio", "auto");
+      this.style.setProperty("background", "none");
+    }
+    const { reveal } = settings;
+    // No painel e na prévia não há página de vendas ao redor.
+    if (reveal && this.tracker) this.waiting.push({ ...reveal, show: () => this.reveal(reveal.selector) });
+    const reached = this.tracker ? Number(store.get(this.reachedKey) ?? -1) : -1;
+    this.waiting = this.waiting.filter((item) => {
+      const at = this.momentOf(item);
+      if (at !== 0 && !(item.keep && at <= reached)) return true;
+      item.show();
+      return false;
+    });
+  }
+
+  private get reachedKey() { return `vsl:reached:${this.playerId}`; }
+
+  /** "pitch" sem pitch definido nunca chega. */
+  private momentOf({ at }: Timed) { return at === "pitch" ? this.config!.pitch || Infinity : at; }
+
+  private showDue(time: number) {
+    if (!this.waiting.some((item) => time >= this.momentOf(item))) return;
+    let reached = Number(store.get(this.reachedKey) ?? -1);
+    this.waiting = this.waiting.filter((item) => {
+      const at = this.momentOf(item);
+      if (time < at) return true;
+      reached = Math.max(reached, at);
+      item.show();
+      return false;
+    });
+    if (this.tracker) store.set(this.reachedKey, String(reached));
+  }
+
+  private reveal(selector: string) {
+    const show = () => {
+      let found: NodeListOf<HTMLElement>;
+      try {
+        found = document.querySelectorAll<HTMLElement>(selector);
+      } catch {
+        return console.warn(`[vsl-player] seletor inválido: ${selector}`);
+      }
+      found.forEach((node) => {
+        node.hidden = false;
+        if (getComputedStyle(node).display !== "none") return;
+        node.style.removeProperty("display");
+        // Escondido por uma regra de CSS: volta ao padrão do elemento (bloco, linha…).
+        if (getComputedStyle(node).display === "none") node.style.setProperty("display", "revert", "important");
+      });
+    };
+    show();
+    // O player pode carregar antes do resto da página.
+    if (document.readyState !== "complete") addEventListener("load", show, { once: true });
   }
 
   // ── Interface ────────────────────────────────────────────────────────────
@@ -457,7 +599,7 @@ class VslPlayer extends HTMLElement {
       if (time) time.textContent = `${clock(this.video.currentTime)} / ${clock(this.duration)}`;
     };
     this.refreshControls();
-    this.root.append(bar);
+    this.stage.append(bar);
   }
 }
 

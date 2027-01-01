@@ -1,5 +1,5 @@
 // Coleta: agrupa eventos, envia em lotes e reenvia o que falhar. Nunca interrompe o vídeo.
-export type EventType = "viewed" | "started" | "paused" | "finished" | "progress";
+export type EventType = "viewed" | "started" | "paused" | "finished" | "clicked" | "progress";
 type Queued = { id: string; type: EventType; position: number; at: number };
 
 const FLUSH_MS = 10_000;
@@ -59,7 +59,7 @@ export class Tracker {
   private failures = 0;
   private retryAt = 0;
   private readonly device = deviceId();
-  private readonly session = sessionId();
+  readonly session = sessionId();
   private readonly params = urlParams();
   private readonly timer: number;
 

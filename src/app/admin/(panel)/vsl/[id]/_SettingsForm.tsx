@@ -4,14 +4,15 @@ import { useActionState, useState, type FormEvent, startTransition } from "react
 import { formatClock, type VslSettings } from "@/lib/vsl/settings";
 import { saveVsl, type VslActionState } from "../actions";
 import { input, primary } from "../_ui";
+import { OfferFields } from "./_OfferFields";
 
 const CONTROLS = [["play", "Pausar"], ["progress", "Barra de progresso"], ["time", "Tempo"], ["volume", "Som"], ["speed", "Velocidade"], ["fullscreen", "Tela cheia"]] as const;
 const label = "block text-sm text-slate-300";
 const hint = "mt-2 block text-xs leading-5 text-slate-400";
 const check = "flex min-h-9 items-center gap-2 text-sm text-slate-300";
 
-export function SettingsForm({ id, name, pitch, domains, settings }: {
-  id: string; name: string; pitch: number; domains: string[]; settings: VslSettings;
+export function SettingsForm({ id, name, pitch, domains, settings, param }: {
+  id: string; name: string; pitch: number; domains: string[]; settings: VslSettings; param: string;
 }) {
   const [state, action, pending] = useActionState(saveVsl, {} as VslActionState);
   const [autoplay, setAutoplay] = useState(settings.autoplay);
@@ -47,6 +48,7 @@ export function SettingsForm({ id, name, pitch, domains, settings }: {
         </div>
         <label className={check}><input type="checkbox" name="resume" defaultChecked={settings.resume} /> Quem volta pode continuar de onde parou</label>
       </fieldset>
+      <OfferFields initial={settings} param={param} />
       <fieldset>
         <legend className="mb-3 font-semibold text-white">Aparência</legend>
         <label className="flex items-center gap-3 text-sm text-slate-300">Cor do player

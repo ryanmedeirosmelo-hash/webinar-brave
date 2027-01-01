@@ -7,7 +7,7 @@ import { isAdminSession } from "@/lib/admin-auth";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { bunnyPlaylist, createBunnyVideo, getBunnyVideo, missingBunnyEnv, signBunnyUpload, type BunnyUpload } from "@/lib/vsl/bunny";
 import { normalizeDomain } from "@/lib/vsl/collect";
-import { parseClock, settingsSchema } from "@/lib/vsl/settings";
+import { buttonSchema, MAX_BUTTONS, parseClock, revealSchema, settingsSchema, type VslButton, type VslReveal } from "@/lib/vsl/settings";
 
 export type VslActionState = { error?: string; success?: string };
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -21,6 +21,37 @@ async function hasAudience(id: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin().from("vsl_sessions").select("session_id").eq("player_id", id).limit(1);
   if (error) throw new Error("vsl_sessions");
   return data.length > 0;
+}
+
+/** Momento digitado: "pitch" ou minutos:segundos. */
+function readMoment(raw: unknown, pitch: number, duration: number): number | "pitch" | { error: string } {
+  if (raw === "pitch") return pitch > 0 ? "pitch" : { error: "defina o momento do pitch ou escolha outro momento." };
+  const at = typeof raw === "string" && raw.trim() ? parseClock(raw) : null;
+  if (at === null) return { error: "escreva o momento como minutos:segundos, por exemplo 12:30." };
+  return duration > 0 && at >= duration ? { error: "o momento precisa vir antes do fim do vídeo." } : at;
+}
+
+/** Lê os botões e o conteúdo oculto enviados pelo formulário como JSON. */
+function readOffer(raw: string, pitch: number, duration: number): { buttons: VslButton[]; reveal: VslReveal | null } | { error: string } {
+  let input: { buttons?: Record<string, unknown>[]; reveal?: Record<string, unknown> | null };
+  try { input = JSON.parse(raw); } catch { return { error: "Não foi possível ler os botões. Recarregue a página." }; }
+  const list = Array.isArray(input?.buttons) ? input.buttons : [];
+  if (list.length > MAX_BUTTONS) return { error: `Cadastre até ${MAX_BUTTONS} botões.` };
+  const buttons: VslButton[] = [];
+  for (const [i, item] of list.entries()) {
+    const name = `Botão ${i + 1}: `;
+    if (!String(item?.text ?? "").trim()) return { error: `${name}escreva o texto.` };
+    const at = readMoment(item.at, pitch, duration);
+    if (typeof at === "object") return { error: name + at.error };
+    const parsed = buttonSchema.safeParse({ ...item, url: String(item.url ?? "").trim(), at });
+    if (!parsed.success) return { error: name + (parsed.error.issues[0].path[0] === "url" ? "cole um link completo, começando com https://." : "revise texto e cores.") };
+    buttons.push(parsed.data);
+  }
+  if (!input.reveal || !String(input.reveal.selector ?? "").trim()) return { buttons, reveal: null };
+  const at = readMoment(input.reveal.at, pitch, duration);
+  if (typeof at === "object") return { error: `Conteúdo oculto: ${at.error}` };
+  const reveal = revealSchema.safeParse({ ...input.reveal, at });
+  return reveal.success ? { buttons, reveal: reveal.data } : { error: "Conteúdo oculto: use um seletor de até 200 caracteres." };
 }
 
 export async function createVsl(_: VslActionState, form: FormData): Promise<VslActionState> {
@@ -55,7 +86,16 @@ export async function saveVsl(_: VslActionState, form: FormData): Promise<VslAct
   }
   if (domains.length > 50) return { error: "Cadastre até 50 domínios." };
 
+  const db = supabaseAdmin();
+  const { data: player, error } = await db.from("vsl_players").select("duration").eq("id", id).is("archived_at", null).maybeSingle();
+  if (error) return { error: DATABASE };
+  if (!player) return { error: "Esta VSL não existe mais." };
+  if (player.duration > 0 && pitch >= player.duration) return { error: "O pitch precisa acontecer antes do fim do vídeo." };
+  const offer = readOffer(text("offer"), pitch, player.duration);
+  if ("error" in offer) return offer;
+
   const settings = settingsSchema.safeParse({
+    ...offer,
     color: text("color"), autoplay: on("autoplay"), inviteTitle: text("inviteTitle"),
     inviteSubtitle: text("inviteSubtitle"), invitePosition: text("invitePosition"), resume: on("resume"),
     controls: {
@@ -65,11 +105,6 @@ export async function saveVsl(_: VslActionState, form: FormData): Promise<VslAct
   });
   if (!settings.success) return { error: "Revise a aparência: cor ou texto do convite inválido." };
 
-  const db = supabaseAdmin();
-  const { data: player, error } = await db.from("vsl_players").select("duration").eq("id", id).is("archived_at", null).maybeSingle();
-  if (error) return { error: DATABASE };
-  if (!player) return { error: "Esta VSL não existe mais." };
-  if (player.duration > 0 && pitch >= player.duration) return { error: "O pitch precisa acontecer antes do fim do vídeo." };
   const { error: failed } = await db.from("vsl_players")
     .update({ name, pitch_time: pitch, domains, settings: settings.data }).eq("id", id);
   if (failed) return { error: DATABASE };

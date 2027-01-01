@@ -1,6 +1,6 @@
 # VSL, etapa 2: cliques e vendas
 
-Situação: aguarda aprovação. Continua a [etapa 1](2027-01-01-vsl-etapa-1-design.md).
+Situação: aprovada em 01/01/2027. Botões, conteúdo oculto, cliques e código no link estão prontos; vendas dependem da etapa zero. Continua a [etapa 1](2027-01-01-vsl-etapa-1-design.md).
 
 ## Objetivo
 

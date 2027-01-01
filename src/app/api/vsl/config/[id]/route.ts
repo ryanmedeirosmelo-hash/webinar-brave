@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { domainAllowed, originHost } from "@/lib/vsl/collect";
-import { readSettings, type VslPublicConfig } from "@/lib/vsl/settings";
+import { conversionParam, readSettings, type VslPublicConfig } from "@/lib/vsl/settings";
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -33,6 +33,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     poster: data.bunny_video_id ? data.playlist_url.replace(/playlist\.m3u8$/, "thumbnail.jpg") : null,
     duration: data.duration, aspect: Number(data.aspect_ratio),
     pitch: data.pitch_time, settings: readSettings(data.settings),
+    param: conversionParam(process.env.VSL_CONVERSION_PARAM),
   };
   return reply(config, 200);
 }

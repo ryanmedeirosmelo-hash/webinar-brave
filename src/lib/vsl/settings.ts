@@ -2,6 +2,30 @@ import { z } from "zod";
 
 const flag = (value: boolean) => z.boolean().default(value);
 
+const hex = (value: string) => z.string().regex(/^#[0-9a-f]{6}$/i).default(value);
+/** Segundo do vídeo ou "pitch", que acompanha o pitch da VSL. */
+const moment = z.union([z.literal("pitch"), z.number().int().min(0).max(86_400)]).default("pitch");
+
+export const buttonSchema = z.object({
+  text: z.string().trim().min(1).max(80),
+  url: z.url({ protocol: /^https?$/ }).max(2000),
+  place: z.enum(["below", "inside"]).default("below"),
+  at: moment,
+  color: hex("#15803D"),
+  textColor: hex("#FFFFFF"),
+  pulse: flag(false),
+  newTab: flag(false),
+  /** Quem já viu o botão o encontra visível na próxima visita. */
+  keep: flag(true),
+});
+export type VslButton = z.infer<typeof buttonSchema>;
+export const revealSchema = z.object({ selector: z.string().trim().min(1).max(200), at: moment, keep: flag(true) });
+export type VslReveal = z.infer<typeof revealSchema>;
+export const MAX_BUTTONS = 3;
+
+/** Parâmetro do checkout que leva o código da venda. Definido em VSL_CONVERSION_PARAM. */
+export const conversionParam = (raw: string | undefined) => z.enum(["xcod", "src", "sck"]).catch("xcod").parse(raw);
+
 export const settingsSchema = z.object({
   color: z.string().regex(/^#[0-9a-f]{6}$/i).default("#7C3AED"),
   autoplay: flag(true),
@@ -13,6 +37,8 @@ export const settingsSchema = z.object({
     play: flag(true), progress: flag(false), time: flag(false),
     volume: flag(true), speed: flag(false), fullscreen: flag(true),
   }).prefault({}),
+  buttons: z.array(buttonSchema).max(MAX_BUTTONS).default([]),
+  reveal: revealSchema.nullable().default(null),
 });
 export type VslSettings = z.infer<typeof settingsSchema>;
 
@@ -25,6 +51,8 @@ export function readSettings(raw: unknown): VslSettings {
 /** O que a rota de configuração entrega ao player. */
 export type VslPublicConfig = {
   id: string; playlist: string; poster: string | null; duration: number; aspect: number; pitch: number; settings: VslSettings;
+  /** Parâmetro do checkout que recebe o código da venda. */
+  param: string;
 };
 
 /** "12:30" ou "1:02:30" → segundos. Vazio → 0. Inválido → null. */

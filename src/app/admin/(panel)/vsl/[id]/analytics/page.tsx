@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ADMIN_TIMEZONE } from "@/lib/brand";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { fillDays, queryStats, queryTimed, rates, type StatsRow } from "@/lib/vsl/contract";
+import { fillDays, percent, queryClicks, queryStats, queryTimed, rates, type StatsRow } from "@/lib/vsl/contract";
 import { PRESETS, readPeriod } from "@/lib/vsl/period";
 import { vslDeps } from "@/lib/vsl/server";
 import { formatClock } from "@/lib/vsl/settings";
@@ -12,7 +12,7 @@ import { LineChart } from "./_LineChart";
 import { LiveNow } from "./_LiveNow";
 
 export const dynamic = "force-dynamic";
-const PURPLE = "#8b5cf6", ORANGE = "#d97706";
+const PURPLE = "#8b5cf6", ORANGE = "#d97706", TEAL = "#0d9488";
 const MAX_ROWS = 50;
 /** Identificadores de clique: um valor por visita, não agrupam nada. */
 const CLICK_IDS = new Set(["fbclid", "gclid", "gbraid", "wbraid", "ttclid", "msclkid", "srsltid", "igsh", "_gl"]);
@@ -43,14 +43,14 @@ async function load(player: { id: string; duration: number; pitch_time: number; 
     const key = keys.find((k) => k === wanted) ?? keys.find((k) => k === "utm_source") ?? keys[0];
     return { keys, key, rows: key ? await queryStats(deps, { ...base, keys: [key], group: "params" }) : [] };
   })();
-  const [[total], daily, timed, source, countries, devices, live] = await Promise.all([
+  const [[total], daily, timed, clicks, source, countries, devices, live] = await Promise.all([
     queryStats(deps, base),
     queryStats(deps, { ...base, tz: ADMIN_TIMEZONE, byDay: true }),
-    queryTimed(deps, base), origins, field("country"), field("device_type"),
+    queryTimed(deps, base), queryClicks(deps, player.id, period.start, period.end), origins, field("country"), field("device_type"),
     deps.rpc("vsl_live", { p_player: player.id, p_minutes: 1 }) as Promise<{ live_users: number }[]>,
   ]);
   return {
-    total: total as StatsRow | undefined, timed, source, countries, devices,
+    total: total as StatsRow | undefined, timed, clicks, source, countries, devices,
     daily: fillDays(daily, period.start, period.end, ADMIN_TIMEZONE, player.created_at),
     live: live.reduce((sum, d) => sum + d.live_users, 0),
   };
@@ -69,6 +69,13 @@ function retention(timed: { timed: number; total: number }[], duration: number) 
   return points;
 }
 
+/** Cliques somados nos mesmos passos de 5 segundos da curva de retenção. */
+function clicksByStep(clicks: { timed: number; total_users: number }[], steps: number) {
+  const out = Array<number>(steps).fill(0);
+  for (const c of clicks) out[Math.min(steps - 1, Math.floor(c.timed / 5))] += c.total_users;
+  return out;
+}
+
 function Breakdown({ title, rows, duration, pitch, label, controls }: {
   title: string; rows: StatsRow[]; duration: number; pitch: number; label: (value: string) => string; controls?: ReactNode;
 }) {
@@ -76,15 +83,15 @@ function Breakdown({ title, rows, duration, pitch, label, controls }: {
     <section className={card}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold text-white">{title}</h2>{controls}</div>
       {!rows.length ? <p className="text-sm text-slate-400">Nenhum dado neste período.</p> : <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm">
+        <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="text-xs text-slate-400"><tr><th className="pb-2 font-medium">Valor</th>
-            {["Visualizações únicas", "Plays únicos", "Play rate", "Engajamento", "Chegou ao pitch"].map((h) => <th key={h} className="pb-2 pl-3 text-right font-medium">{h}</th>)}</tr></thead>
+            {["Visualizações únicas", "Plays únicos", "Play rate", "Engajamento", "Chegou ao pitch", "Clicaram"].map((h) => <th key={h} className="pb-2 pl-3 text-right font-medium">{h}</th>)}</tr></thead>
           <tbody>{rows.slice(0, MAX_ROWS).map((row) => {
             const r = rates(row, duration);
             return <tr key={row.value} className="border-t border-slate-800 text-slate-300">
               <td className="max-w-64 break-words py-2.5 text-white">{label(row.value)}</td>
               {[count(row.viewed_device), count(row.started_device), row.viewed_device ? pct(r.play) : "–",
-                row.watched_sessions ? pct(r.engagement) : "–", pitch && row.watched_sessions ? pct(r.overPitch) : "–",
+                row.watched_sessions ? pct(r.engagement) : "–", pitch && row.watched_sessions ? pct(r.overPitch) : "–", count(row.clicked_device),
               ].map((v, i) => <td key={i} className="pl-3 text-right tabular-nums">{v}</td>)}</tr>;
           })}</tbody></table>
         {rows.length > MAX_ROWS && <p className="mt-3 text-xs text-slate-400">Mostrando os {MAX_ROWS} com mais visualizações, de {count(rows.length)}. A lista completa está na API.</p>}
@@ -119,6 +126,8 @@ export default async function VslAnalyticsPage({ params, searchParams }: { param
     ["Engajamento", total?.watched_sessions ? pct(r!.engagement) : "–", "do vídeo assistido, em média"],
     ["Retenção no pitch", pitch && total?.watched_sessions ? pct(r!.overPitch) : "–", pitch ? `chegou a ${formatClock(pitch)}` : "defina o pitch em Configurar"],
     ["Assistiram até o fim", count(total?.finished_session ?? 0), "sessões"],
+    ["Clicaram para comprar", count(total?.clicked_device ?? 0), `${count(total?.clicked ?? 0)} cliques no total`],
+    ["Taxa de clique", total?.started_device ? pct(percent(total.clicked_device, total.started_device)) : "–", "dos plays únicos"],
   ];
 
   return (
@@ -137,7 +146,7 @@ export default async function VslAnalyticsPage({ params, searchParams }: { param
         <LiveNow id={id} initial={data.live} />
       </div>
 
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 md:grid-cols-3">
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-800 bg-slate-800 md:grid-cols-4">
         {tiles.map(([name, value, note]) => <div key={name} className="bg-[#0b1220] p-4 md:p-5"><dt className="text-sm text-slate-400">{name}</dt>
           <dd className="mt-1 text-2xl font-semibold text-white">{value}<span className="mt-1 block text-xs font-normal text-slate-400">{note}</span></dd></div>)}
       </dl>
@@ -148,6 +157,10 @@ export default async function VslAnalyticsPage({ params, searchParams }: { param
             labels={curve.map((p) => formatClock(p.second))} series={[{ name: "continuam assistindo", color: PURPLE, values: curve.map((p) => p.percent) }]}
             marker={pitch ? { index: pitch / 5, label: `Pitch ${formatClock(pitch)}` } : undefined} />
             : <p className="text-sm text-slate-400">A curva de retenção aparece depois do primeiro play.</p>}</section>
+          <section className={card}>{total.clicked > 0 ? <LineChart title="Cliques: em que momento do vídeo" axis="Momento" bars
+            labels={curve.map((p) => formatClock(p.second))} series={[{ name: "cliques", color: TEAL, values: clicksByStep(data.clicks, curve.length) }]}
+            marker={pitch ? { index: pitch / 5, label: `Pitch ${formatClock(pitch)}` } : undefined} />
+            : <p className="text-sm text-slate-400">Nenhum clique de compra neste período. Contam os botões da VSL e os links da página para pay.hotmart.com.</p>}</section>
           <section className={card}><LineChart title="Visualizações e plays por dia" axis="Dia" labels={data.daily.map((d) => day(d.day!))}
             series={[{ name: "Visualizações únicas", color: PURPLE, values: data.daily.map((d) => d.viewed_device) }, { name: "Plays únicos", color: ORANGE, values: data.daily.map((d) => d.started_device) }]} /></section>
           <Breakdown title="Origem do tráfego" rows={data.source.rows} duration={duration} pitch={pitch} label={(v) => v}

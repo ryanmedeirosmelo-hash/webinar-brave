@@ -12,7 +12,7 @@ const batch = z.object({
   params: z.record(z.string(), z.string()).default({}),
   events: z.array(z.object({
     id: z.uuid(),
-    type: z.enum(["viewed", "started", "paused", "finished", "progress"]),
+    type: z.enum(["viewed", "started", "paused", "finished", "clicked", "progress"]),
     position: z.number().min(0).max(86_400).transform(Math.floor),
     /** Há quantos ms o evento ocorreu; o relógio do visitante não é usado. */
     age: z.number().min(0),

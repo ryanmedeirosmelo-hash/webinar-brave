@@ -35,6 +35,7 @@ export type StatsRow = {
   viewed: number; viewed_session: number; viewed_device: number;
   started: number; started_session: number; started_device: number;
   finished: number; finished_session: number; finished_device: number;
+  clicked: number; clicked_session: number; clicked_device: number;
   watched_sessions: number; watched_seconds: number; over_pitch: number; under_pitch: number;
 };
 type TimedRow = { day: string | null; key: string; value: string; timed: number; total: number };
@@ -43,7 +44,7 @@ type EventRow = { day: string | null; player_id: string | null; event: string; t
 const EMPTY: StatsRow = {
   day: null, key: "", value: "", viewed: 0, viewed_session: 0, viewed_device: 0,
   started: 0, started_session: 0, started_device: 0, finished: 0, finished_session: 0, finished_device: 0,
-  watched_sessions: 0, watched_seconds: 0, over_pitch: 0, under_pitch: 0,
+  clicked: 0, clicked_session: 0, clicked_device: 0, watched_sessions: 0, watched_seconds: 0, over_pitch: 0, under_pitch: 0,
 };
 
 /** Percentual truncado (não arredondado) em duas casas. Recebe inteiros. */
@@ -73,9 +74,9 @@ function stats(r: StatsRow, duration: number, format: "text" | "number" | "origi
     total_finished: r.finished,
     total_finished_session_uniq: r.finished_session,
     total_finished_device_uniq: r.finished_device,
-    total_clicked: 0,
-    total_clicked_session_uniq: 0,
-    total_clicked_device_uniq: 0,
+    total_clicked: r.clicked,
+    total_clicked_session_uniq: r.clicked_session,
+    total_clicked_device_uniq: r.clicked_device,
     engagement_rate: format === "origin" ? Math.floor(rate.engagement) : out(rate.engagement),
     total_over_pitch: r.over_pitch,
     total_under_pitch: r.under_pitch,
@@ -193,6 +194,13 @@ export function fillDays(rows: StatsRow[], start: Date, end: Date, tz: string, c
   return days(from, end, tz).flatMap((day) => byDay.get(day) ?? [{ ...EMPTY, day }]);
 }
 
+/** Cliques por segundo do vídeo. */
+export async function queryClicks(deps: Pick<VslDeps, "rpc">, player: string, start: Date, end: Date) {
+  return (await deps.rpc("vsl_clicks_timed", {
+    p_player: player, p_start: start.toISOString(), p_end: end.toISOString(),
+  })) as { timed: number; total_users: number }[];
+}
+
 type Handler = (deps: VslDeps, input: unknown) => Promise<unknown>;
 
 async function findPlayer(deps: VslDeps, id: string) {
@@ -250,6 +258,18 @@ async function eventTotals(deps: VslDeps, args: {
 const total = (r: EventRow) => ({
   event: r.event, total: r.total, total_uniq_sessions: r.sessions, total_uniq_device: r.devices,
 });
+/** Totais por dia de um evento, no formato EventGroup do VTurb. */
+function eventGroup(event: string, daily: EventRow[], totals: EventRow[]) {
+  const sum = totals.find((r) => r.event === event);
+  return {
+    events_by_day: daily.filter((r) => r.event === event).map((r) => ({
+      day: r.day, total: r.total, total_uniq_device: r.devices, total_uniq_session: r.sessions,
+    })),
+    total_events: sum?.total ?? 0,
+    total_uniq_device_events: sum?.devices ?? 0,
+    total_uniq_session_events: sum?.sessions ?? 0,
+  };
+}
 const EPOCH = "1970-01-01 00:00:00";
 
 const ROUTES: Record<string, Handler> = {
@@ -383,17 +403,7 @@ const ROUTES: Record<string, Handler> = {
     const [daily, totals] = await Promise.all([eventTotals(deps, { ...args, byDay: true }), eventTotals(deps, args)]);
     return {
       company_id: COMPANY_ID, player_id: q.player_id,
-      ...Object.fromEntries([...new Set(q.events)].map((event) => {
-        const sum = totals.find((r) => r.event === event);
-        return [event, {
-          events_by_day: daily.filter((r) => r.event === event).map((r) => ({
-            day: r.day, total: r.total, total_uniq_device: r.devices, total_uniq_session: r.sessions,
-          })),
-          total_events: sum?.total ?? 0,
-          total_uniq_device_events: sum?.devices ?? 0,
-          total_uniq_session_events: sum?.sessions ?? 0,
-        }];
-      })),
+      ...Object.fromEntries([...new Set(q.events)].map((event) => [event, eventGroup(event, daily, totals)])),
     };
   },
 
@@ -414,6 +424,18 @@ const ROUTES: Record<string, Handler> = {
         player_id: r.player_id, total_plays: r.total, uniq_plays: r.sessions, uniq_device_plays: r.devices,
       })),
     })));
+  },
+
+  "POST clicks/total_by_company_timed": async (deps, input) => {
+    const q = parse(z.object(period), input);
+    const at = range(q.start_date, q.end_date, q.timezone);
+    return (await findPlayer(deps, q.player_id)) ? queryClicks(deps, q.player_id, at.start, at.end) : [];
+  },
+  "POST clicks/total_by_company_day": async (deps, input) => {
+    const q = parse(z.object(period), input);
+    const args = { events: ["clicked"], player: q.player_id, tz: q.timezone, ...range(q.start_date, q.end_date, q.timezone) };
+    const [daily, totals] = await Promise.all([eventTotals(deps, { ...args, byDay: true }), eventTotals(deps, args)]);
+    return eventGroup("clicked", daily, totals);
   },
 
   "POST traffic_origin/stats": async (deps, input) => {

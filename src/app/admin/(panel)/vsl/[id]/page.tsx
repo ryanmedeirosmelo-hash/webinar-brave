@@ -3,7 +3,7 @@ import { ConfirmAction } from "@/components/ConfirmAction";
 import { publicLeadOrigin } from "@/lib/public-links";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { missingBunnyEnv } from "@/lib/vsl/bunny";
-import { readSettings } from "@/lib/vsl/settings";
+import { conversionParam, readSettings } from "@/lib/vsl/settings";
 import { archiveVsl } from "../actions";
 import { card, Unavailable, VslHeader } from "../_ui";
 import { EmbedCode } from "./_EmbedCode";
@@ -40,7 +40,7 @@ export default async function VslConfigPage({ params }: { params: Promise<{ id: 
         </section>}
         <section className={card}>
           <h2 className="mb-5 text-lg font-semibold text-white">Configuração</h2>
-          <SettingsForm id={id} name={player.name} pitch={player.pitch_time} domains={player.domains} settings={settings} />
+          <SettingsForm id={id} name={player.name} pitch={player.pitch_time} domains={player.domains} settings={settings} param={conversionParam(process.env.VSL_CONVERSION_PARAM)} />
         </section>
         <div className="flex justify-end">
           <ConfirmAction action={archiveVsl} fields={{ id }} trigger="Arquivar VSL" triggerClassName="rounded-lg px-3 py-2 text-sm text-red-300 hover:bg-red-500/10"

@@ -1,7 +1,11 @@
 export const CSS = `
-:host{all:initial;display:block;position:relative;width:100%;aspect-ratio:var(--vsl-aspect,16/9);overflow:hidden;background:#000;
+:host{all:initial;display:block;position:relative;width:100%;aspect-ratio:var(--vsl-aspect,16/9);
 font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;container-type:inline-size;-webkit-tap-highlight-color:transparent}
+.stage{position:absolute;inset:0;overflow:hidden;background:#000}
+.stage.sized{position:relative;inset:auto;width:100%}
 :host(:fullscreen){width:100vw;height:100vh;aspect-ratio:auto}
+:host(:fullscreen) .stage{position:absolute;inset:0;width:auto;aspect-ratio:auto!important}
+:host(:fullscreen) .below{display:none}
 [hidden]{display:none!important}
 *{box-sizing:border-box;margin:0}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
@@ -38,6 +42,17 @@ background:linear-gradient(transparent,rgba(0,0,0,.72));pointer-events:none}
 .track::-moz-range-progress{height:5px;border-radius:3px;background:var(--vsl-color)}
 .track::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-5px;border-radius:50%;background:#fff}
 .track::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:#fff}
+.inside,.below{display:flex;flex-direction:column;align-items:center;gap:12px}
+.inside{position:absolute;left:4%;right:4%;bottom:60px;pointer-events:none}
+.inside>*{pointer-events:auto}
+.cta{display:flex;align-items:center;justify-content:center;max-width:100%;min-height:52px;padding:12px 28px;border-radius:10px;
+background:var(--cta);color:var(--cta-ink);font-size:clamp(16px,4cqw,22px);font-weight:700;line-height:1.25;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+.inside .cta{font-size:clamp(15px,3.2cqw,20px);min-height:44px;padding:8px 22px}
+.below .cta:not([hidden]){margin-top:16px}.below .cta:not([hidden])~.cta{margin-top:0}
+.cta:hover{filter:brightness(1.08)}
+.cta:focus-visible{outline:3px solid currentColor;outline-offset:-6px}
+.cta.pulse{animation:beat 1.8s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.035)}}
 @keyframes pulse{50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.invite svg{animation:none}}
+@media (prefers-reduced-motion:reduce){.invite svg,.cta.pulse{animation:none}}
 `;
