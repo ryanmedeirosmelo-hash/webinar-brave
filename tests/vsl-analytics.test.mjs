@@ -42,7 +42,7 @@ const base = { player_id: A, start_date: "2026-09-01 00:00:00", end_date: "2026-
 
 before(async () => {
   await db.exec("create role anon; create role authenticated; create role service_role;");
-  await db.exec(readFileSync(new URL("../supabase/migrations/20270101160000_vsl.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../supabase/migrations/20270101155116_vsl.sql", import.meta.url), "utf8"));
   await db.query(`insert into public.vsl_players(id,name,status,duration,pitch_time,created_at) values
     ($1,'Black Friday VSL','ready',100,62,'2026-08-31T15:00:00Z'),
     ($2,'Évora 50%','ready',200,0,'2026-08-20T15:00:00Z')`, [A, B]);

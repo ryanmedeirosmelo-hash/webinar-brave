@@ -38,6 +38,6 @@ export function VslHeader({ id, name, status, tab }: { id: string; name: string;
 }
 export const Unavailable = () => (
   <div role="alert" className="mt-7 rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-amber-200">
-    Não foi possível carregar as VSLs. Verifique a conexão e se a migração 20270101160000_vsl foi aplicada ao banco.
+    Não foi possível carregar as VSLs. Verifique a conexão e se a migração 20270101155116_vsl foi aplicada ao banco.
   </div>
 );
